@@ -1,0 +1,141 @@
+# pretrain-kit
+
+Tools for doing LLM pretraining research with coding agents that run open-weight models.
+
+It has three parts:
+
+- **Tasks** (`tasks/`): small, checkable pieces of pretraining engineering, such as writing a tokenizer, fixing a KV cache, porting weights, or debugging a run that diverges. They run on a laptop CPU in Docker and are graded by hidden tests.
+- **Pack** (`pack/`): skills an agent can load, and `ptk`, a tool that makes comparisons between training runs honest.
+- **Scoreboard** (`scripts/scoreboard.py`): turns results into a table of which model and harness can do which work.
+
+Tasks use the [Harbor](https://github.com/harbor-framework/harbor) format, so any harness Harbor supports (OpenCode, Pi, Codex, Qwen Code, Goose, mini-swe-agent, and about 45 more) can attempt them against any OpenAI-compatible endpoint.
+
+## Requirements
+
+Docker, [`uv`](https://docs.astral.sh/uv/), and Python 3.9 or later. No GPU.
+
+## Run the tasks
+
+A model served by [Ollama](https://ollama.com) on this machine. Ollama loads most models with a 4096-token context, whatever the model supports, and silently drops the start of a longer prompt. An agent's prompt is longer after a step or two, so the model loses its instructions. First make a copy of the model with a larger context. The copy shares the original's weights, so it uses no extra disk:
+
+```bash
+scripts/ollama_context.sh qwen3.5:9b                      # prints the copy's name: qwen3.5:9b-ctx32k
+scripts/run_local.sh qwen3.5:9b-ctx32k                    # every task, one attempt, terminus-2 harness
+scripts/run_local.sh qwen3.5:9b-ctx32k opencode -k 3      # another harness, three attempts per task
+scripts/run_local.sh qwen3.5:9b-ctx32k terminus-2 --skill pack/skills    # with the skills pack loaded
+python3 scripts/scoreboard.py jobs/                       # summarise everything run so far
+python3 scripts/failures.py jobs/ --summary               # why trials failed, task by task
+```
+
+`run_local.sh` refuses a model that loads with less than 16384 tokens of context. It also tells the harness the real limit, because LiteLLM cannot look up a local model: terminus-2 would otherwise assume a million tokens and never summarise its history, and mini-swe-agent would stop before its first step. Other harnesses get no limits from the script.
+
+Use terminus-2 with a local model. Every other harness runs inside the task container and reaches the model through Harbor's network proxy, which (in Harbor 0.30.0) drops an answer that takes more than 15 seconds without streaming. A 9B model on a laptop takes longer than that on almost every turn: mini-swe-agent failed this way on its first request. Hosted models are affected only when a single answer takes that long, as it can for reasoning models. A larger context needs more memory. At 32768 tokens `qwen3:4b-instruct` takes 5.3 GB instead of 2.9 GB, and `qwen3.5:9b` reports 7.6 GB at both 16384 and 32768; `ollama ps` shows the size once the model is loaded.
+
+Claude Code with a Claude subscription, no API key. Create a token once in your own terminal with `claude setup-token` and put it in `.env` as `CLAUDE_CODE_OAUTH_TOKEN=...` (not through an agent, which would see it). Then:
+
+```bash
+scripts/run_claude_code.sh claude-sonnet-5-5 -i bpe-train     # one task first
+scripts/run_claude_code.sh claude-sonnet-5-5 -k 3             # every task, three attempts
+scripts/run_claude_code.sh claude-sonnet-5-5 --skill pack/skills
+```
+
+Trials count against the subscription's usage limits. The script allows only `api.anthropic.com` during the agent's run and checks afterwards that the token did not end up in `jobs/`. Claude Code streams its answers, so the proxy's 15-second limit described above does not affect it.
+
+A hosted model, through any OpenAI-compatible API (this form has not been run yet; it needs a key):
+
+```bash
+export OPENROUTER_API_KEY=...        # or put it in .env, which git ignores, and pass --env-file .env
+uvx harbor@0.30.0 run -p tasks -a opencode -m openai/<model-id> \
+  --base-url https://openrouter.ai/api/v1 --api-key-name OPENROUTER_API_KEY -k 3 -o jobs
+```
+
+With a model LiteLLM does not know, also pass the model's limits: for terminus-2 `--ak 'model_info={"max_input_tokens": 120000, "max_output_tokens": 8000}'`, for mini-swe-agent `--ak 'litellm_model_registry={"openai/<model-id>": {"max_input_tokens": 120000, "max_output_tokens": 8000, "litellm_provider": "openai", "mode": "chat"}}'`.
+
+`uvx harbor@0.30.0 view jobs` opens a browser view of every trial, including what the agent did.
+
+To check a task by hand, solve it from `instruction.md` alone and grade the attempt with the hidden tests:
+
+```bash
+python3 scripts/try_solution.py bpe-train my-attempt/      # my-attempt/bpe.py becomes /app/bpe.py
+```
+
+The scoreboard compares each model and harness with and without the skills pack, task by task, with an exact sign test.
+
+## The pack
+
+`pack/skills/` holds five skills in the Agent Skills format (`SKILL.md` with a name and description):
+
+| Skill | Use it for |
+|---|---|
+| `experiment-integrity` | Deciding whether one training run is really better than another. Bundles `ptk` |
+| `tokenizer-engineering` | BPE training, encoding, special tokens, matching a reference, speed |
+| `training-loop-debugging` | Divergence and NaN, losses, gradient accumulation, schedules, optimizers |
+| `architecture-porting` | Implementing components, porting weights, proving two models agree |
+| `data-pipeline-checks` | Splits and leakage, deduplication, packing, loaders, dataset-level evaluation |
+
+Load them in Harbor with `--skill pack/skills`, or copy the directories into your agent's skills folder (`.claude/skills`, `.agents/skills`, `.opencode/skills`).
+
+### ptk
+
+`pack/skills/experiment-integrity/scripts/ptk.py` is one file with no dependencies. It guards against the four mistakes behind most false improvements: one seed, unequal budget, a changed evaluation, and reporting on the seeds you searched on.
+
+```bash
+PTK="python3 pack/skills/experiment-integrity/scripts/ptk.py"
+
+$PTK guard add eval.py data/val.bin      # pin what must not change
+$PTK compare --metric val_loss \
+  --baseline  "python train.py --config base.json --seed {seed}" \
+  --candidate "python train.py --config new.json --seed {seed}"
+$PTK verify <claim-id>                   # repeat on seeds it has never used
+$PTK report                              # every claim and whether it replicated
+```
+
+The training command prints a JSON object with the metric as its last output line. `compare` runs both arms on five paired seeds and answers `better`, `worse`, `no_evidence`, `unfair` (the arms reported different `steps`) or `invalid` (a run failed or diverged). The test is an exact paired sign-flip permutation test; the interval is a paired t interval.
+
+`pack/mcp_server.py` offers the same operations as MCP tools. It runs the commands it is given, so connect it only to an agent you would give a shell.
+
+## Add a task
+
+Read `tasks/AUTHORING.md`, then:
+
+```bash
+uvx harbor@0.30.0 init -t pretrain-kit/<name> -o tasks
+python3 scripts/validate_tasks.py <name>
+```
+
+The validator requires the reference solution to score 1.0, a do-nothing agent to score 0.0, every wrong solution in `solution/mutants/` to score 0.0, and two cheating solutions to score 0.0. Tests load the agent's code through `tests/judge.py`; `python3 scripts/sync_shared.py <name>` installs it.
+
+## Develop
+
+```bash
+scripts/check_all.sh                     # everything below, in order; stops at the first failure
+```
+
+Or one at a time:
+
+```bash
+uv run --no-project --python 3.12 --with pytest --with numpy --with "mcp>=2.4,<3" pytest tests/ -q   # unit tests
+scripts/test_judge_in_docker.sh          # the judge's isolation tests, as root in a container
+python3 scripts/sync_shared.py --check   # every task has the current judge.py and test.sh
+python3 scripts/set_network_policy.py --check
+python3 scripts/validate_tasks.py        # every task, in Docker: reference, do-nothing, mutants, cheats
+```
+
+## What the numbers mean, and do not mean
+
+- The tasks measure engineering under a specification: can the agent produce code that is exactly right. They do not measure research taste or the ability to find new ideas.
+- The skills were written by the same people as the tasks, with the tasks in view. A pass-rate gain from loading the pack on these tasks is an upper bound. Measuring the pack fairly needs tasks written by someone who has not read the skills.
+- The pack only helps a model that opens it. In a December 2026 pilot on the five easy tasks, `qwen3.5:9b` with terminus-2 never read a skill in five trials, although the prompt lists each one with its path. It passed 2 of 5 without the pack and 1 of 5 with it, which is noise at one attempt per task. Check the trajectories under `jobs/` for reads of `SKILL.md` before crediting or blaming the pack.
+- A task attempted once tells you little. Use `-k 3` or more before comparing two configurations, and read the interval on the scoreboard.
+- Every task file carries a canary string. If a model can recite it, the tasks were in its training data and its score is not a fair measurement.
+
+## Safety
+
+See [SECURITY.md](SECURITY.md) for the threat model, the December 2026 review and what is still open. In short:
+
+- Tasks run agent-written code. Harbor runs it in Docker containers; keep it that way and do not run task tests on the host.
+- Graders never import agent code: `judge.py` runs it as an unprivileged user in a separate process, and the validator checks every task against two cheating solutions.
+- Each task limits the network by phase: open while the harness installs, only the model's API during the agent's run, nothing during grading. One gap: an agent running inside the container with a model on this machine is allowed this whole machine, so with local models prefer terminus-2, which calls the model from outside the container.
+- Do not put secrets in task directories or in the environment of a trial beyond the one model key.
+- Keep keys in `.env` (ignored by git) or your shell, never in a job config or a task file.
+- Harbor sends anonymous usage statistics (harness and model names, counts, token totals, mean score; no task names, paths or file contents) unless `HARBOR_TELEMETRY=off` is set. The scripts here set it. Set it yourself when you call `uvx harbor` directly.
