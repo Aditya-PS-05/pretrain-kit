@@ -73,7 +73,7 @@ The scoreboard compares each model and harness with and without the skills pack,
 | `architecture-porting` | Implementing components, porting weights, proving two models agree |
 | `data-pipeline-checks` | Splits and leakage, deduplication, packing, loaders, dataset-level evaluation |
 
-Load them in Harbor with `--skill pack/skills`, or copy the directories into your agent's skills folder (`.claude/skills`, `.agents/skills`, `.opencode/skills`).
+Load them in Harbor with `--skill pack/skills`. To use them in your own project, `python3 scripts/install_pack.py <project> --agent <name>` copies them to `<project>/.agents/skills/`, which OpenCode, Codex CLI, Goose, Qwen Code, Crush and Pi all read, and prints the entry that registers the `ptk` MCP server for that agent. `docs/SWITCHING.md` covers choosing a model and agent and pointing the agent at an endpoint.
 
 ### ptk
 
