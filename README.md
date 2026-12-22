@@ -31,10 +31,19 @@ python3 scripts/failures.py jobs/ --summary               # why trials failed, t
 
 Use terminus-2 with a local model. Every other harness runs inside the task container and reaches the model through Harbor's network proxy, which (in Harbor 0.30.0) drops an answer that takes more than 15 seconds without streaming. A 9B model on a laptop takes longer than that on almost every turn: mini-swe-agent failed this way on its first request. Hosted models are affected only when a single answer takes that long, as it can for reasoning models. A larger context needs more memory. At 32768 tokens `qwen3:4b-instruct` takes 5.3 GB instead of 2.9 GB, and `qwen3.5:9b` reports 7.6 GB at both 16384 and 32768; `ollama ps` shows the size once the model is loaded.
 
-Claude Code with a Claude subscription, no API key. Create a token once in your own terminal with `claude setup-token` and put it in `.env` as `CLAUDE_CODE_OAUTH_TOKEN=...` (not through an agent, which would see it). Then:
+Claude with a Claude subscription, no key or token: if Claude Code is installed and signed in on this machine, run
 
 ```bash
-scripts/run_claude_code.sh claude-sonnet-5-5 -i bpe-train     # one task first
+scripts/run_claude_cli.sh claude-sonnet-5-5 -i param-count     # one task first
+scripts/run_claude_cli.sh claude-opus-5-5 --skill pack/skills   # every task, with the pack
+```
+
+It starts `scripts/claude_code_bridge.py`, a local OpenAI-compatible endpoint on 127.0.0.1 that answers each model call with `claude -p` (no tools, no MCP servers, no settings, an empty folder), and runs terminus-2 against it. Claude Code signs in from the Keychain as usual, so no credential is copied or stored. This measures the Claude model in the terminus-2 harness, comparable with local models run the same way. Each call starts a `claude` process (about 3 s), and usage counts against the plan's limits.
+
+To measure the Claude Code agent itself, which runs inside the task container, use a token instead. Create it once in your own terminal with `claude setup-token` and put it in `.env` as `CLAUDE_CODE_OAUTH_TOKEN=...` (not through an agent, which would see it). Then:
+
+```bash
+scripts/run_claude_code.sh claude-sonnet-5-5 -i param-count   # one task first
 scripts/run_claude_code.sh claude-sonnet-5-5 -k 3             # every task, three attempts
 scripts/run_claude_code.sh claude-sonnet-5-5 --skill pack/skills
 ```
