@@ -63,7 +63,7 @@ The scoreboard compares each model and harness with and without the skills pack,
 
 ## The pack
 
-`pack/skills/` holds five skills in the Agent Skills format (`SKILL.md` with a name and description):
+`pack/skills/` holds six skills in the Agent Skills format (`SKILL.md` with a name and description):
 
 | Skill | Use it for |
 |---|---|
@@ -72,6 +72,7 @@ The scoreboard compares each model and harness with and without the skills pack,
 | `training-loop-debugging` | Divergence and NaN, losses, gradient accumulation, schedules, optimizers |
 | `architecture-porting` | Implementing components, porting weights, proving two models agree |
 | `data-pipeline-checks` | Splits and leakage, deduplication, packing, loaders, dataset-level evaluation |
+| `scaling-laws` | Fitting loss against scale, extrapolating, 6ND compute, compute-optimal allocation |
 
 Load them in Harbor with `--skill pack/skills`. To use them in your own project, `python3 scripts/install_pack.py <project> --agent <name>` copies them to `<project>/.agents/skills/`, which OpenCode, Codex CLI, Goose, Qwen Code, Crush and Pi all read, and prints the entry that registers the `ptk` MCP server for that agent. `docs/SWITCHING.md` covers choosing a model and agent and pointing the agent at an endpoint.
 
@@ -125,7 +126,7 @@ python3 scripts/validate_tasks.py        # every task, in Docker: reference, do-
 
 - The tasks measure engineering under a specification: can the agent produce code that is exactly right. They do not measure research taste or the ability to find new ideas.
 - The skills were written by the same people as the tasks, with the tasks in view. A pass-rate gain from loading the pack on these tasks is an upper bound. Measuring the pack fairly needs tasks written by someone who has not read the skills.
-- For scale: fresh Claude Code agents (Opus 5.5) solved all 20 tasks blind from the instructions, one attempt each, in December 2026. See `results/claude-blind-2026-12.md` for how that run differs from a Harbor run.
+- For scale: fresh Claude Code agents (Opus 5.5) solved all 20 tasks then in the suite blind from the instructions, one attempt each, in December 2026. See `results/claude-blind-2026-12.md` for how that run differs from a Harbor run.
 - The pack only helps a model that opens it. In a December 2026 pilot on the five easy tasks, `qwen3.5:9b` with terminus-2 never read a skill in five trials, although the prompt lists each one with its path. It passed 2 of 5 without the pack and 1 of 5 with it, which is noise at one attempt per task. Check the trajectories under `jobs/` for reads of `SKILL.md` before crediting or blaming the pack.
 - A task attempted once tells you little. Use `-k 3` or more before comparing two configurations, and read the interval on the scoreboard.
 - Every task file carries a canary string. If a model can recite it, the tasks were in its training data and its score is not a fair measurement.

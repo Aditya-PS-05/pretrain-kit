@@ -34,3 +34,14 @@ How this differs from a Harbor run, so do not put it in the same table as one:
 - The run's purpose was to check that each instruction is a complete specification. The agents reported every ambiguity they met; none changed what the hidden tests expect, so no instruction was changed.
 
 What it shows: every task is solvable from its instruction alone, and a frontier model solves all of them. That makes the suite a ceiling reference for open-weight models, not a hard benchmark for frontier ones.
+
+## Added on 22 December 2026: the scaling tasks
+
+The two scaling tasks were solved the same way, one attempt each, after the run above. Each agent worked in a folder holding only the instruction and starter files.
+
+| Task | Hidden tests passed |
+|---|---|
+| compute-optimal | 12/12 |
+| scaling-fit-debug | 10/10 |
+
+Unlike the run above, each agent flagged one sentence that could mislead, so both instructions now say what the tests already did. In `compute-optimal`, "moving `N` either way raises the loss" now says the comparison uses the reducible part, because at very large budgets `E` swamps the change in double precision. In `scaling-fit-debug`, the instruction now says that "fitted back to the law" holds only when the true `E` is one of the grid's candidates. Neither change alters what the tests expect.
