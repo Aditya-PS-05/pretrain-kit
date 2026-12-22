@@ -103,7 +103,7 @@ Copy `bpe-train/task.toml` and change:
 
 - `[task] name` to `pretrain-kit/<name>`, plus `description` and `keywords`.
 - `[metadata] category`: one of `tokenizers`, `data`, `architectures`, `optimizers`, `scaling`, `experiments`.
-- `[metadata] tags`: one task type (`implement-from-spec`, `debug`, `speed-up`, `reproduce-number`, `judgment`) and `cpu-only`.
+- `[metadata] tags`: one task type (`implement-from-spec`, `debug`, `speed-up`, `reproduce-number`, `judgment`) and `cpu-only`. Optional extras: `multi-file` when the work spans several files, `distributed` when it runs several cooperating processes.
 - `[metadata] difficulty`: `easy`, `medium` or `hard`.
 - `artifacts`: the absolute paths the tests need, all under `/app/`. Harbor copies each to the same path in the verifier's container, so a path under `/tests` or `/logs` would let the agent replace part of the grading; the validator refuses one.
 - `[agent] timeout_sec`: 900 by default, up to 1800 for hard tasks.
