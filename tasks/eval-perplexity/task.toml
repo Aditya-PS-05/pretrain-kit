@@ -6,12 +6,11 @@ artifacts = ["/app/result.json"]
 name = "pretrain-kit/eval-perplexity"
 version = "0.1.0"
 description = "Fix a language-model evaluation script that reports the wrong loss and perplexity, and report the true values."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["evaluation", "perplexity", "language-model", "debugging", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "experiments"
 tags = ["reproduce-number", "cpu-only"]

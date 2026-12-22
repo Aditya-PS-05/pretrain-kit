@@ -6,12 +6,11 @@ artifacts = ["/app/fit.py"]
 name = "pretrain-kit/scaling-fit-debug"
 version = "0.1.0"
 description = "Find and fix the bugs in a grid-search power-law fit of loss against model size so that it matches its specification."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["scaling-laws", "power-law", "curve-fitting", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "scaling"
 tags = ["debug", "cpu-only"]

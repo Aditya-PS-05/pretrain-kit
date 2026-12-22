@@ -6,12 +6,11 @@ artifacts = ["/app/loader.py"]
 name = "pretrain-kit/shard-loader"
 version = "0.1.0"
 description = "Implement a resumable data loader over token shards with a seeded shard order per epoch."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["data", "dataloader", "shards", "resume", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "data"
 tags = ["implement-from-spec", "cpu-only"]

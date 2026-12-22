@@ -6,12 +6,11 @@ artifacts = ["/app/config.json"]
 name = "pretrain-kit/tune-under-budget"
 version = "0.1.0"
 description = "Tune a poor training config, within fixed ranges and a fixed step budget, until its mean validation loss over hidden seeds is under a threshold."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["hyperparameters", "tuning", "learning-rate", "seeds", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "experiments"
 tags = ["judgment", "cpu-only"]

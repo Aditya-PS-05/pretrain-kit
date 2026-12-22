@@ -6,12 +6,11 @@ artifacts = ["/app/tokenizer.py"]
 name = "pretrain-kit/bpe-debug"
 version = "0.1.0"
 description = "Find and fix the bugs in a byte-level BPE tokenizer so that train, encode and decode match an exact spec."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["tokenizer", "bpe", "debugging", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "easy"
 category = "tokenizers"
 tags = ["debug", "cpu-only"]

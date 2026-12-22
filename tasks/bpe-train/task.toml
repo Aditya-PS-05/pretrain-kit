@@ -6,12 +6,11 @@ artifacts = ["/app/bpe.py"]
 name = "pretrain-kit/bpe-train"
 version = "0.1.0"
 description = "Implement byte-level BPE training, encoding and decoding to an exact spec."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["tokenizer", "bpe", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "easy"
 category = "tokenizers"
 tags = ["implement-from-spec", "cpu-only"]

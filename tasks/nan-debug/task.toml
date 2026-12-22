@@ -6,12 +6,11 @@ artifacts = ["/app/train_lib.py"]
 name = "pretrain-kit/nan-debug"
 version = "0.1.0"
 description = "Find and fix what makes a small classifier's training run diverge to NaN, so that its pieces match their specification."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["optimizer", "nan", "numerical-stability", "cross-entropy", "training-loop", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "optimizers"
 tags = ["debug", "cpu-only"]

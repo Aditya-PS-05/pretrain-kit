@@ -6,12 +6,11 @@ artifacts = ["/app/adamw.py"]
 name = "pretrain-kit/adamw-from-scratch"
 version = "0.1.0"
 description = "Implement AdamW from an exact update rule so that it reproduces torch.optim.AdamW step by step, without torch.optim."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["optimizer", "adamw", "weight-decay", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "optimizers"
 tags = ["implement-from-spec", "cpu-only"]

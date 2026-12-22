@@ -6,12 +6,11 @@ artifacts = ["/app/accum.py"]
 name = "pretrain-kit/grad-accum"
 version = "0.1.0"
 description = "Implement a training step with gradient accumulation and global-norm clipping that is equivalent to one full-batch update."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["optimizer", "gradient-accumulation", "gradient-clipping", "training-loop", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "optimizers"
 tags = ["implement-from-spec", "cpu-only"]

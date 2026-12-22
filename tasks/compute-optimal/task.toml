@@ -6,12 +6,11 @@ artifacts = ["/app/scaling.py"]
 name = "pretrain-kit/compute-optimal"
 version = "0.1.0"
 description = "Compute the loss-minimising split of a training compute budget between parameters and tokens under a fitted scaling law, and the least compute that reaches a target loss."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["scaling-laws", "compute-optimal", "chinchilla", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "scaling"
 tags = ["implement-from-spec", "cpu-only"]

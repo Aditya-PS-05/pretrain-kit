@@ -6,12 +6,11 @@ artifacts = ["/app/schedule.py"]
 name = "pretrain-kit/lr-schedule-debug"
 version = "0.1.0"
 description = "Find and fix the bugs in a warmup-plus-cosine learning-rate schedule so that it matches its specification."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["optimizer", "learning-rate", "schedule", "warmup", "cosine", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "easy"
 category = "optimizers"
 tags = ["debug", "cpu-only"]

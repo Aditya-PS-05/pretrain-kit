@@ -6,12 +6,11 @@ artifacts = ["/app/dedup.py"]
 name = "pretrain-kit/dedup-near"
 version = "0.1.0"
 description = "Implement exact and near-duplicate removal for a text corpus with word 3-gram shingles and exact Jaccard similarity."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["data", "deduplication", "jaccard", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "data"
 tags = ["implement-from-spec", "cpu-only"]

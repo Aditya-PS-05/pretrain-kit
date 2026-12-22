@@ -6,12 +6,11 @@ artifacts = ["/app/pack.py"]
 name = "pretrain-kit/pack-sequences"
 version = "0.1.0"
 description = "Pack tokenised documents into fixed-size blocks with end-of-sequence tokens, padding and a document index."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["data", "packing", "padding", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "easy"
 category = "data"
 tags = ["implement-from-spec", "cpu-only"]

@@ -109,7 +109,7 @@ Copy `bpe-train/task.toml` and change:
 - `[agent] timeout_sec`: 900 by default, up to 1800 for hard tasks.
 - The network, per phase: `[environment] network_mode = "public"` so harnesses can install, `[agent] network_mode = "allowlist"` so the agent reaches only its model's API, and `[verifier] network_mode = "no-network"`. `python3 scripts/set_network_policy.py <name>` sets all three. A reference solution or mutant must therefore never download anything. The agent cannot install anything either, so say in the instruction what is installed ("PyTorch 2.16.0 is installed").
 
-Leave `author_name` and `author_email` as `unknown`.
+Set `authors = [{ name = "pretrain-kit contributors" }]` under `[task]` and `author_name = "pretrain-kit contributors"` under `[metadata]`; add your own name to `authors` if you want credit. Leave out `author_email`.
 
 ## Rules
 

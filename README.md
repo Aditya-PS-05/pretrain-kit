@@ -150,3 +150,7 @@ See [SECURITY.md](SECURITY.md) for the threat model, the December 2026 review an
 - Do not put secrets in task directories or in the environment of a trial beyond the one model key.
 - Keep keys in `.env` (ignored by git) or your shell, never in a job config or a task file.
 - Harbor sends anonymous usage statistics (harness and model names, counts, token totals, mean score; no task names, paths or file contents) unless `HARBOR_TELEMETRY=off` is set. The scripts here set it. Set it yourself when you call `uvx harbor` directly.
+
+## Licence
+
+MIT; see [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).

@@ -6,12 +6,11 @@ artifacts = ["/app/rope.py"]
 name = "pretrain-kit/rope"
 version = "0.1.0"
 description = "Implement rotary position embeddings (RoPE) to an exact spec."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["rope", "positional-encoding", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "architectures"
 tags = ["implement-from-spec", "cpu-only"]

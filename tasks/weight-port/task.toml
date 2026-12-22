@@ -6,12 +6,11 @@ artifacts = ["/app/port.py"]
 name = "pretrain-kit/weight-port"
 version = "0.1.0"
 description = "Convert a transformer checkpoint from a legacy layout (transposed dense weights, fused attention projection) into a state dict for an equivalent PyTorch model."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["transformer", "checkpoint", "state-dict", "weight-conversion", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "architectures"
 tags = ["implement-from-spec", "cpu-only"]

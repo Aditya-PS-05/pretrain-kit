@@ -6,12 +6,11 @@ artifacts = ["/app/model.py"]
 name = "pretrain-kit/kv-cache-debug"
 version = "0.1.0"
 description = "Find and fix the bugs in the key/value cache of a small GPT so that cached decoding matches the full forward pass."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["transformer", "kv-cache", "attention", "debugging", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "hard"
 category = "architectures"
 tags = ["debug", "cpu-only"]

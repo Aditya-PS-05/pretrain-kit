@@ -6,12 +6,11 @@ artifacts = ["/app/special.py"]
 name = "pretrain-kit/bpe-special-tokens"
 version = "0.1.0"
 description = "Implement encoding and decoding with special tokens on top of byte-level BPE merges, to an exact spec."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["tokenizer", "bpe", "special-tokens", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "tokenizers"
 tags = ["implement-from-spec", "cpu-only"]

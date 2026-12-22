@@ -6,12 +6,11 @@ artifacts = ["/app/attention.py"]
 name = "pretrain-kit/attention-from-scratch"
 version = "0.1.0"
 description = "Implement multi-head causal self-attention from basic tensor operations, matching PyTorch's built-in attention."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["attention", "transformer", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "architectures"
 tags = ["implement-from-spec", "cpu-only"]

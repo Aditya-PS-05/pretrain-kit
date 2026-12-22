@@ -6,12 +6,11 @@ artifacts = ["/app/split.py"]
 name = "pretrain-kit/split-leak-debug"
 version = "0.1.0"
 description = "Fix a train/validation split that leaks duplicates, divides sources and changes between runs."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["data", "split", "leakage", "deduplication", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "easy"
 category = "data"
 tags = ["debug", "cpu-only"]

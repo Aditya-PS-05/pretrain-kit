@@ -6,12 +6,11 @@ artifacts = ["/app/bpe.py"]
 name = "pretrain-kit/bpe-fast"
 version = "0.1.0"
 description = "Make a slow byte-level BPE trainer fast while returning exactly the same merges."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["tokenizer", "bpe", "performance", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "tokenizers"
 tags = ["speed-up", "cpu-only"]

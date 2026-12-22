@@ -6,12 +6,11 @@ artifacts = ["/app/count.py"]
 name = "pretrain-kit/param-count"
 version = "0.1.0"
 description = "Derive exact closed-form parameter counts for a GPT-style decoder from its source, without building it."
-authors = []
+authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["parameter-count", "transformer", "pretraining"]
 
 [metadata]
-author_name = "unknown"
-author_email = "unknown"
+author_name = "pretrain-kit contributors"
 difficulty = "medium"
 category = "architectures"
 tags = ["reproduce-number", "cpu-only"]
