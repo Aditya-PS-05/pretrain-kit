@@ -21,6 +21,8 @@ python3 scripts/sync_shared.py --check
 
 echo "== network policy is standard"
 python3 scripts/set_network_policy.py --check
+echo "== packages are installed by exact version and hash"
+python3 scripts/pin_hashes.py --check
 
 echo "== tasks: reference 1.0, do-nothing 0.0, mutants 0.0, cheats 0.0"
 python3 scripts/validate_tasks.py "$@"

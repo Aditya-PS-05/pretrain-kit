@@ -24,7 +24,7 @@ The verifier runs in its own container. The agent never sees `tests/` or `soluti
 
 ## Base images
 
-Use one of these two, with the text exactly as written so Docker reuses the cached layers across tasks. Images are pinned by digest and every package, dependencies included, by exact version, so a task builds the same way next year; the validator refuses an image without a digest. To move to a newer image or package, change the line in every Dockerfile at once, here too, and validate every task.
+Use one of these two, with the text exactly as written so Docker reuses the cached layers across tasks. Images are pinned by digest and every package, dependencies included, by exact version and wheel hash, so a task builds the same way next year; the validator refuses an image without a digest and an install without `--require-hashes`. Write the short install lines shown here, then run `python3 scripts/pin_hashes.py`: it rewrites each one into a line that installs from the hashes in `shared/requirements/`. To move to a newer image, change the line in every Dockerfile at once, here too, and validate every task. To move to a newer package, change its version in `SETS` in `scripts/pin_hashes.py`, run it with `--refresh` and then with no flags, and validate every task.
 
 Standard library only:
 

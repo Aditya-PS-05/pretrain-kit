@@ -264,6 +264,7 @@ def main():
 
     sync = load_script("sync_shared")
     network = load_script("set_network_policy")
+    hashes = load_script("pin_hashes")
     failures = []
     work = Path(tempfile.mkdtemp(prefix="ptk-validate-"))
     try:
@@ -284,6 +285,8 @@ def main():
                 failures.append((name, "network", "%s; run scripts/set_network_policy.py %s" % (problem, name)))
             for rel, line in unpinned_images(task):
                 failures.append((name, "image", "%s: %s is not pinned by digest (see tasks/AUTHORING.md)" % (rel, line)))
+            for rel, line in hashes.problems(task):
+                failures.append((name, "packages", "%s: %s... installs packages without current hashes; run scripts/pin_hashes.py" % (rel, line)))
 
         dataset, mutants, cheats = work / "dataset", work / "mutants", work / "cheats"
         for directory in (dataset, mutants, cheats):
