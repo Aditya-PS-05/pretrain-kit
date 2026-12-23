@@ -5,6 +5,7 @@ One file per run. Harbor runs can be compared with each other; the blind run can
 | Run | Kind | Model | Harness | Pack | Tasks passed | File |
 |---|---|---|---|---|---|---|
 | Dec 2026 | Harbor | Claude Sonnet 5.5 | terminus-2 | no | 25 of 25 | [claude-sonnet-terminus-2026-12.md](claude-sonnet-terminus-2026-12.md) |
+| Dec 2026 | Harbor | Claude Haiku 5.5 | terminus-2 | no | 25 of 25 | [claude-haiku-terminus-2026-12.md](claude-haiku-terminus-2026-12.md) |
 | Dec 2026 | Harbor | qwen3.5:9b, 16 GB laptop | terminus-2 | no | 4 of 25 | [qwen3.5-9b-terminus-2026-12.md](qwen3.5-9b-terminus-2026-12.md) |
 | Dec 2026 | Blind, on the host | Claude Opus 5.5 (Claude Code agents) | none | no | 22 of the first 22 | [claude-blind-2026-12.md](claude-blind-2026-12.md) |
 
