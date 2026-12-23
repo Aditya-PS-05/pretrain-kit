@@ -1,0 +1,20 @@
+{"type": "header", "run_id": "5986b74", "variant": "batch_128", "seed": 1, "started_at": "2026-11-02T21:45:01Z", "git_commit": "4be19c7", "host": "node-01", "config": {"vocab_size": 8192, "max_steps": 3000, "dropout": 0.0, "tie_embeddings": false, "lr": 0.0003, "n_head": 4, "eval_interval": 250, "warmup_steps": 200, "block_size": 256, "n_layer": 4, "batch_size": 128, "d_model": 256, "weight_decay": 0.1}}
+{"type": "train", "step": 50, "loss": 6.0905, "lr": 7.5e-05}
+{"type": "train", "step": 100, "loss": 6.0777, "lr": 0.00015}
+{"type": "train", "step": 150, "loss": 6.0744, "lr": 0.000225}
+{"type": "train", "step": 200, "loss": 6.0811, "lr": 0.0003}
+{"type": "train", "step": 250, "loss": 4.5888, "lr": 0.0003}
+{"type": "eval", "step": 250, "val_loss": 4.6456}
+{"type": "train", "step": 300, "loss": 4.555, "lr": 0.0003}
+{"type": "train", "step": 350, "loss": 4.552, "lr": 0.0003}
+{"type": "train", "step": 400, "loss": 4.566, "lr": 0.0003}
+{"type": "train", "step": 450, "loss": 4.521, "lr": 0.0003}
+{"type": "train", "step": 500, "loss": 3.6753, "lr": 0.0003}
+{"type": "eval", "step": 500, "val_loss": 3.783}
+{"type": "checkpoint", "step": 500, "path": "ckpt/5986b74/step00500.pt"}
+{"type": "train", "step": 550, "loss": 3.7071, "lr": 0.0003}
+{"type": "train", "step": 600, "loss": 3.7128, "lr": 0.0003}
+{"type": "train", "step": 650, "loss": 3.7098, "lr": 0.0003}
+{"type": "train", "step": 700, "loss": 3.7205, "lr": 0.0003}
+{"type": "train", "step": 750, "loss": 3.4972, "lr": 0.0003}
+{"type": "eval", "step": 750, "val_loss": 3.5805}

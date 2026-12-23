@@ -1,0 +1,79 @@
+{"type": "header", "run_id": "88fcad8", "variant": "batch_128", "seed": 5, "started_at": "2026-11-02T11:50:38Z", "git_commit": "4be19c7", "host": "node-01", "config": {"n_head": 4, "batch_size": 128, "max_steps": 3000, "dropout": 0.0, "d_model": 256, "n_layer": 4, "vocab_size": 8192, "lr": 0.0003, "block_size": 256, "weight_decay": 0.1, "warmup_steps": 200, "eval_interval": 250, "tie_embeddings": false}}
+{"type": "train", "step": 50, "loss": 6.1047, "lr": 7.5e-05}
+{"type": "train", "step": 100, "loss": 6.0522, "lr": 0.00015}
+{"type": "train", "step": 150, "loss": 6.0755, "lr": 0.000225}
+{"type": "train", "step": 200, "loss": 6.0339, "lr": 0.0003}
+{"type": "train", "step": 250, "loss": 4.4983, "lr": 0.0003}
+{"type": "eval", "step": 250, "val_loss": 4.6608}
+{"type": "train", "step": 300, "loss": 4.564, "lr": 0.0003}
+{"type": "train", "step": 350, "loss": 4.5419, "lr": 0.0003}
+{"type": "train", "step": 400, "loss": 4.5659, "lr": 0.0003}
+{"type": "train", "step": 450, "loss": 4.6134, "lr": 0.0003}
+{"type": "train", "step": 500, "loss": 3.7452, "lr": 0.0003}
+{"type": "eval", "step": 500, "val_loss": 3.8014}
+{"type": "checkpoint", "step": 500, "path": "ckpt/88fcad8/step00500.pt"}
+{"type": "train", "step": 550, "loss": 3.6777, "lr": 0.0003}
+{"type": "train", "step": 600, "loss": 3.6974, "lr": 0.0003}
+{"type": "train", "step": 650, "loss": 3.6862, "lr": 0.0003}
+{"type": "train", "step": 700, "loss": 3.7315, "lr": 0.0003}
+{"type": "train", "step": 750, "loss": 3.5188, "lr": 0.0003}
+{"type": "eval", "step": 750, "val_loss": 3.6035}
+{"type": "train", "step": 800, "loss": 3.5446, "lr": 0.0003}
+{"type": "train", "step": 850, "loss": 3.5098, "lr": 0.0003}
+{"type": "train", "step": 900, "loss": 3.559, "lr": 0.0003}
+{"type": "train", "step": 950, "loss": 3.4753, "lr": 0.0003}
+{"type": "train", "step": 1000, "loss": 3.421, "lr": 0.0003}
+{"type": "eval", "step": 1000, "val_loss": 3.5382}
+{"type": "checkpoint", "step": 1000, "path": "ckpt/88fcad8/step01000.pt"}
+{"type": "train", "step": 1050, "loss": 3.4571, "lr": 0.0003}
+{"type": "train", "step": 1100, "loss": 3.4464, "lr": 0.0003}
+{"type": "train", "step": 1150, "loss": 3.5137, "lr": 0.0003}
+{"type": "train", "step": 1200, "loss": 3.3645, "lr": 0.0003}
+{"type": "train", "step": 1250, "loss": 3.4147, "lr": 0.0003}
+{"type": "eval", "step": 1250, "val_loss": 3.4992}
+{"type": "train", "step": 1300, "loss": 3.4055, "lr": 0.0003}
+{"type": "train", "step": 1350, "loss": 3.3645, "lr": 0.0003}
+{"type": "train", "step": 1400, "loss": 3.4123, "lr": 0.0003}
+{"type": "train", "step": 1450, "loss": 3.3992, "lr": 0.0003}
+{"type": "train", "step": 1500, "loss": 3.3837, "lr": 0.0003}
+{"type": "eval", "step": 1500, "val_loss": 3.476}
+{"type": "checkpoint", "step": 1500, "path": "ckpt/88fcad8/step01500.pt"}
+{"type": "train", "step": 1550, "loss": 3.4078, "lr": 0.0003}
+{"type": "train", "step": 1600, "loss": 3.368, "lr": 0.0003}
+{"type": "train", "step": 1650, "loss": 3.3757, "lr": 0.0003}
+{"type": "train", "step": 1700, "loss": 3.3744, "lr": 0.0003}
+{"type": "train", "step": 1750, "loss": 3.3894, "lr": 0.0003}
+{"type": "eval", "step": 1750, "val_loss": 3.4646}
+{"type": "train", "step": 1800, "loss": 3.3434, "lr": 0.0003}
+{"type": "train", "step": 1850, "loss": 3.3537, "lr": 0.0003}
+{"type": "train", "step": 1900, "loss": 3.3348, "lr": 0.0003}
+{"type": "train", "step": 1950, "loss": 3.3383, "lr": 0.0003}
+{"type": "train", "step": 2000, "loss": 3.316, "lr": 0.0003}
+{"type": "eval", "step": 2000, "val_loss": 3.455}
+{"type": "checkpoint", "step": 2000, "path": "ckpt/88fcad8/step02000.pt"}
+{"type": "train", "step": 2050, "loss": 3.3179, "lr": 0.0003}
+{"type": "train", "step": 2100, "loss": 3.3809, "lr": 0.0003}
+{"type": "train", "step": 2150, "loss": 3.3649, "lr": 0.0003}
+{"type": "train", "step": 2200, "loss": 3.3918, "lr": 0.0003}
+{"type": "train", "step": 2250, "loss": 3.3273, "lr": 0.0003}
+{"type": "eval", "step": 2250, "val_loss": 3.4387}
+{"type": "train", "step": 2300, "loss": 3.3095, "lr": 0.0003}
+{"type": "train", "step": 2350, "loss": 3.3783, "lr": 0.0003}
+{"type": "train", "step": 2400, "loss": 3.3339, "lr": 0.0003}
+{"type": "train", "step": 2450, "loss": 3.3515, "lr": 0.0003}
+{"type": "train", "step": 2500, "loss": 3.3204, "lr": 0.0003}
+{"type": "eval", "step": 2500, "val_loss": 3.4312}
+{"type": "checkpoint", "step": 2500, "path": "ckpt/88fcad8/step02500.pt"}
+{"type": "train", "step": 2550, "loss": 3.3341, "lr": 0.0003}
+{"type": "train", "step": 2600, "loss": 3.3321, "lr": 0.0003}
+{"type": "train", "step": 2650, "loss": 3.3427, "lr": 0.0003}
+{"type": "train", "step": 2700, "loss": 3.4018, "lr": 0.0003}
+{"type": "train", "step": 2750, "loss": 3.2998, "lr": 0.0003}
+{"type": "eval", "step": 2750, "val_loss": 3.4064}
+{"type": "train", "step": 2800, "loss": 3.3117, "lr": 0.0003}
+{"type": "train", "step": 2850, "loss": 3.2651, "lr": 0.0003}
+{"type": "train", "step": 2900, "loss": 3.3432, "lr": 0.0003}
+{"type": "train", "step": 2950, "loss": 3.286, "lr": 0.0003}
+{"type": "train", "step": 3000, "loss": 3.2533, "lr": 0.0003}
+{"type": "eval", "step": 3000, "val_loss": 3.4009}
+{"type": "checkpoint", "step": 3000, "path": "ckpt/88fcad8/step03000.pt"}
