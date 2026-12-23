@@ -11,4 +11,4 @@ First version.
 - **Safety:** a security review with 11 findings, fixed or documented in `SECURITY.md`; images pinned by digest and every package by version and wheel hash.
 - **Reference results:** `results/`.
 
-Known limits: no full baseline from a strong open-weight model yet, frontier models pass every task, and the pack's effect is unmeasured (see "What the numbers mean" in the README).
+Known limits: the only full open-weight baseline is a 9B model on a laptop (4 of 25), frontier models pass every task, and the pack's effect is unmeasured (see "What the numbers mean" in the README).
