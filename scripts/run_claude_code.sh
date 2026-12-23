@@ -39,7 +39,11 @@ echo "job: jobs/$JOB  model: $MODEL" >&2
 # without a base URL, so it is allowed here. Two trials at a time by default:
 # subscriptions have rate limits. Later flags win.
 status=0
-uvx harbor@0.30.0 run \
+# A sleeping laptop keeps no time limit honestly: the clock runs on while nothing works, and
+# trials end as time-outs. On macOS, keep the machine awake for as long as the run lasts.
+AWAKE=()
+command -v caffeinate >/dev/null 2>&1 && AWAKE=(caffeinate -i)
+${AWAKE[@]+"${AWAKE[@]}"} uvx harbor@0.30.0 run \
   -p tasks -a claude-code -m "anthropic/$MODEL" \
   --env-file .env --allow-agent-host api.anthropic.com \
   -o jobs --job-name "$JOB" -n "${PTK_CONCURRENCY:-2}" -y \

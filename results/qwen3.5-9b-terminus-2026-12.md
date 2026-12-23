@@ -7,6 +7,7 @@ A real Harbor run on 22–23 December 2026: `scripts/run_local.sh qwen3.5:9b-ctx
 How to read it:
 
 - 24 of the 25 trials ended at the time limit, including the four that passed: the files it had written passed the hidden tests, but it was still working when time ran out. The "Errors" column counts those time-outs. The one trial that ended on its own (`scaling-fit-debug`) failed.
+- The laptop took 16 short maintenance sleeps (seconds each) in the first 75 minutes of the run, so the first few trials had slightly less than their 15 minutes. `run_local.sh` now keeps the machine awake.
 - This measures a 9B model at laptop speed. The time limit, not a wrong final answer, ended almost every trial, so the same model on a faster machine could score differently; that was not tested. It says nothing about larger open-weight models.
 - Against the same harness, Claude Sonnet 5.5 passed 25 of 25 (`claude-sonnet-terminus-2026-12.md`). The suite separates the two ends; where strong open-weight models fall in between is not yet measured.
 

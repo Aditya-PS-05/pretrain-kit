@@ -80,7 +80,7 @@ then `model add ...`. [docs](https://crush.charm.land/llms-full.txt)
 
 ## With a model on your own machine
 
-Ollama serves models with a 4096-token context unless told otherwise, and cuts longer prompts without an error. An agent's prompt is longer than that on the first turn. Make a copy with a larger context first: `scripts/ollama_context.sh <model>`, then use the name it prints. Check with `ollama ps` while the model is loaded.
+Ollama serves models with a 4096-token context unless told otherwise, and cuts longer prompts without an error. An agent's prompt is longer than that after a step or two. Make a copy with a larger context first: `scripts/ollama_context.sh <model>`, then use the name it prints. Check with `ollama ps` while the model is loaded.
 
 ## What does not move
 

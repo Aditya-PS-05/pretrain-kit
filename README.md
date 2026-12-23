@@ -31,7 +31,7 @@ python3 scripts/failures.py jobs/ --summary               # why trials failed, t
 
 Use terminus-2 with a local model. Every other harness runs inside the task container and reaches the model through Harbor's network proxy, which (in Harbor 0.30.0) drops an answer that takes more than 15 seconds without streaming. A 9B model on a laptop takes longer than that on almost every turn: mini-swe-agent failed this way on its first request. Hosted models are affected only when a single answer takes that long, as it can for reasoning models. A larger context needs more memory. At 32768 tokens `qwen3:4b-instruct` takes 5.3 GB instead of 2.9 GB, and `qwen3.5:9b` reports 7.6 GB at both 16384 and 32768; `ollama ps` shows the size once the model is loaded.
 
-Claude with a Claude subscription, no key or token: if Claude Code is installed and signed in on this machine, run
+Claude with a Claude subscription, no key or token: if Claude Code is installed and signed in on this machine (tested on macOS only), run
 
 ```bash
 scripts/run_claude_cli.sh claude-sonnet-5-5 -i param-count     # one task first
@@ -102,7 +102,7 @@ $PTK report                              # every claim and whether it replicated
 
 The training command prints a JSON object with the metric as its last output line. `compare` runs both arms on five paired seeds and answers `better`, `worse`, `no_evidence`, `unfair` (the arms reported different `steps`) or `invalid` (a run failed or diverged). The test is an exact paired sign-flip permutation test; the interval is a paired t interval.
 
-`pack/mcp_server.py` offers the same operations as MCP tools. It runs the commands it is given, so connect it only to an agent you would give a shell.
+`pack/mcp_server.py` offers compare, verify, guard add, guard check and report as MCP tools (not `run`, `ledger` or `guard list`). It runs the commands it is given, so connect it only to an agent you would give a shell.
 
 ## Add a task
 
@@ -113,11 +113,12 @@ uvx harbor@0.30.0 init -t pretrain-kit/<name> -o tasks
 python3 scripts/validate_tasks.py <name>
 ```
 
-The validator requires the reference solution to score 1.0, a do-nothing agent to score 0.0, every wrong solution in `solution/mutants/` to score 0.0, and two cheating solutions to score 0.0. Tests load the agent's code through `tests/judge.py`; `python3 scripts/sync_shared.py <name>` installs it.
+The validator requires the reference solution to score 1.0, a do-nothing agent to score 0.0, every wrong solution in `solution/mutants/` to score 0.0, and two cheating solutions to score 0.0 (for the 22 tasks whose answer is a Python file; the other three hand in a JSON file that is only read). Tests load the agent's code through `tests/judge.py`; `python3 scripts/sync_shared.py <name>` installs it.
 
 ## Develop
 
 ```bash
+docker build -t pretrain-kit-base-torch:warm - < shared/base-torch.Dockerfile   # once: the image the judge tests run in
 scripts/check_all.sh                     # everything below, in order; stops at the first failure
 ```
 
@@ -135,8 +136,9 @@ python3 scripts/validate_tasks.py        # every task, in Docker: reference, do-
 
 - The tasks measure engineering under a specification: can the agent produce code that is exactly right. They do not measure research taste or the ability to find new ideas.
 - The skills were written by the same people as the tasks, with the tasks in view. A pass-rate gain from loading the pack on these tasks is an upper bound. Measuring the pack fairly needs tasks written by someone who has not read the skills.
-- For scale: fresh Claude Code agents (Opus 5.5) solved all 20 tasks then in the suite blind from the instructions, one attempt each, in December 2026. See `results/claude-blind-2026-12.md` for how that run differs from a Harbor run.
+- For scale, two Harbor runs in terminus-2 from December 2026, one attempt per task and no pack: Claude Sonnet 5.5 passed 25 of 25, and `qwen3.5:9b` on a 16 GB laptop passed 4 of 25, stopped by the time limit in 24 trials. Strong open-weight models fall somewhere between, and that is not yet measured. See `results/`, which also has a blind run by Claude Code agents (22 of the first 22 tasks) and how it differs from a Harbor run.
 - The pack only helps a model that opens it. In a December 2026 pilot on the five easy tasks, `qwen3.5:9b` with terminus-2 never read a skill in five trials, although the prompt lists each one with its path. It passed 2 of 5 without the pack and 1 of 5 with it, which is noise at one attempt per task. Check the trajectories under `jobs/` for reads of `SKILL.md` before crediting or blaming the pack.
+- A laptop that sleeps during a run turns trials into time-outs, because the time limits keep counting. On macOS the run scripts and the validator hold the machine awake with `caffeinate`; if you call `uvx harbor` yourself, do the same.
 - A task attempted once tells you little. Use `-k 3` or more before comparing two configurations, and read the interval on the scoreboard.
 - Every task file carries a canary string. If a model can recite it, the tasks were in its training data and its score is not a fair measurement.
 
@@ -145,7 +147,7 @@ python3 scripts/validate_tasks.py        # every task, in Docker: reference, do-
 See [SECURITY.md](SECURITY.md) for the threat model, the December 2026 review and what is still open. In short:
 
 - Tasks run agent-written code. Harbor runs it in Docker containers; keep it that way and do not run task tests on the host.
-- Graders never import agent code: `judge.py` runs it as an unprivileged user in a separate process, and the validator checks every task against two cheating solutions.
+- Graders never import agent code: `judge.py` runs it as an unprivileged user in a separate process, and the validator checks every task whose answer is code against two cheating solutions.
 - Each task limits the network by phase: open while the harness installs, only the model's API during the agent's run, nothing during grading. One gap: an agent running inside the container with a model on this machine is allowed this whole machine, so with local models prefer terminus-2, which calls the model from outside the container.
 - Do not put secrets in task directories or in the environment of a trial beyond the one model key.
 - Keep keys in `.env` (ignored by git) or your shell, never in a job config or a task file.

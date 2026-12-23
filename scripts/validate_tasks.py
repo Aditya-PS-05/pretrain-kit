@@ -356,5 +356,18 @@ def main():
             shutil.rmtree(str(work), ignore_errors=True)
 
 
+def stay_awake():
+    """On macOS, run again under `caffeinate -i`, so the machine cannot sleep during the run.
+
+    A sleeping laptop lets every time limit expire while nothing works, and trials then fail
+    as time-outs that have nothing to do with the task.
+    """
+    if os.environ.get("PTK_AWAKE") or not shutil.which("caffeinate"):
+        return
+    os.environ["PTK_AWAKE"] = "1"
+    os.execvp("caffeinate", ["caffeinate", "-i", sys.executable] + sys.argv)
+
+
 if __name__ == "__main__":
+    stay_awake()
     sys.exit(main())

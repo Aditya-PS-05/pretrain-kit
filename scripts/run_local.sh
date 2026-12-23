@@ -109,7 +109,11 @@ export HARBOR_TELEMETRY=${HARBOR_TELEMETRY:-off}
 # One model serves one request at a time, so run one trial at a time. Local
 # models are slow, so the agent gets the task's full time limit (15 minutes for
 # most tasks); pass --agent-timeout-multiplier to change it. Later flags win.
-OLLAMA_KEY=ollama exec uvx harbor@0.30.0 run \
+# A sleeping laptop keeps no time limit honestly: the clock runs on while nothing works, and
+# trials end as time-outs. On macOS, keep the machine awake for as long as the run lasts.
+AWAKE=()
+command -v caffeinate >/dev/null 2>&1 && AWAKE=(caffeinate -i)
+OLLAMA_KEY=ollama exec ${AWAKE[@]+"${AWAKE[@]}"} uvx harbor@0.30.0 run \
   -p tasks -a "$HARNESS" -m "openai/$MODEL" \
   --base-url "$BASE_URL" --api-key-name OLLAMA_KEY \
   -o jobs -n 1 --agent-timeout-multiplier 1.0 -y \

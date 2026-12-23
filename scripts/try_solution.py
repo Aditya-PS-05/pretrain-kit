@@ -55,7 +55,8 @@ def main():
     parser.add_argument("--keep", action="store_true", help="keep the job directory and print its path")
     args = parser.parse_args()
 
-    task = ROOT / "tasks" / args.task
+    given = Path(args.task)
+    task = given.resolve() if (given / "task.toml").is_file() else ROOT / "tasks" / args.task
     files_dir = Path(args.files).resolve()
     if not (task / "task.toml").is_file():
         sys.exit("no such task: %s" % args.task)

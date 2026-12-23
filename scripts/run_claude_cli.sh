@@ -29,7 +29,7 @@ command -v claude >/dev/null || { echo "the claude command was not found" >&2; e
 # A fresh secret for this run, so nothing else on this machine can use the bridge.
 PTK_BRIDGE_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
 export PTK_BRIDGE_KEY
-LOG=$(mktemp -t ptk-bridge)
+LOG=$(mktemp "${TMPDIR:-/tmp}/ptk-bridge.XXXXXX")
 python3 scripts/claude_code_bridge.py --concurrency "${PTK_CONCURRENCY:-2}" >"$LOG" 2>&1 &
 BRIDGE=$!
 trap 'kill $BRIDGE 2>/dev/null; wait $BRIDGE 2>/dev/null; rm -f "$LOG"' EXIT
@@ -63,7 +63,11 @@ OUTPUT=${PTK_MAX_OUTPUT:-16000}
 INFO="\"max_input_tokens\": $(( CONTEXT - OUTPUT )), \"max_output_tokens\": $OUTPUT, \"input_cost_per_token\": 0, \"output_cost_per_token\": 0, \"cache_read_input_token_cost\": 0, \"cache_creation_input_token_cost\": 0"
 
 export HARBOR_TELEMETRY=${HARBOR_TELEMETRY:-off}
-uvx harbor@0.30.0 run \
+# A sleeping laptop keeps no time limit honestly: the clock runs on while nothing works, and
+# trials end as time-outs. On macOS, keep the machine awake for as long as the run lasts.
+AWAKE=()
+command -v caffeinate >/dev/null 2>&1 && AWAKE=(caffeinate -i)
+${AWAKE[@]+"${AWAKE[@]}"} uvx harbor@0.30.0 run \
   -p tasks -a terminus-2 -m "openai/$MODEL" \
   --base-url "$URL/v1" --api-key-name PTK_BRIDGE_KEY \
   --ak "model_info={$INFO}" \
