@@ -144,11 +144,20 @@
   "val_loss_at_2000": 3.381
  },
  {
-  "file": "batch_128-s5-88fcad8.jsonl",
+  "file": "batch_128-s5-7c63bbd.jsonl",
   "variant": "batch_128",
   "label": "batch_128",
   "seed": 5,
   "status": "ok",
+  "val_loss_at_2000": 3.455,
+  "corner": "stops-before-max-steps"
+ },
+ {
+  "file": "batch_128-s5-88fcad8.jsonl",
+  "variant": "batch_128",
+  "label": "batch_128",
+  "seed": 5,
+  "status": "superseded",
   "val_loss_at_2000": 3.455
  },
  {
@@ -158,6 +167,15 @@
   "seed": 6,
   "status": "ok",
   "val_loss_at_2000": 3.4111
+ },
+ {
+  "file": "batch_128-s7-0efd36c.jsonl",
+  "variant": "batch_128",
+  "label": "batch_128",
+  "seed": 7,
+  "status": "diverged",
+  "val_loss_at_2000": 12.6071,
+  "corner": "bad-only-at-2000"
  },
  {
   "file": "batch_128-s9-b71f8e1.jsonl",
@@ -176,11 +194,20 @@
   "val_loss_at_2000": 3.4
  },
  {
-  "file": "dropout_0.1-s1-b27c8ed.jsonl",
+  "file": "dropout_0.1-s1-748be16.jsonl",
   "variant": "dropout_0.1",
   "label": "dropout_0.1",
   "seed": 1,
   "status": "ok",
+  "val_loss_at_2000": 3.48,
+  "corner": "val-loss-in-other-records"
+ },
+ {
+  "file": "dropout_0.1-s1-b27c8ed.jsonl",
+  "variant": "dropout_0.1",
+  "label": "dropout_0.1",
+  "seed": 1,
+  "status": "superseded",
   "val_loss_at_2000": 3.48
  },
  {
@@ -222,6 +249,15 @@
   "seed": 1,
   "status": "ok",
   "val_loss_at_2000": 3.4322
+ },
+ {
+  "file": "no_warmup-s2-088a8ee.jsonl",
+  "variant": null,
+  "label": "no_warmup",
+  "seed": 2,
+  "status": "foreign",
+  "val_loss_at_2000": 3.3596,
+  "corner": "two-keys-changed"
  },
  {
   "file": "no_warmup-s2-73b4b77.jsonl",
@@ -288,6 +324,15 @@
   "val_loss_at_2000": 3.427
  },
  {
+  "file": "tied_embeddings-s0-21d9c78.jsonl",
+  "variant": "tied_embeddings",
+  "label": "tied_embeddings",
+  "seed": 0,
+  "status": "truncated",
+  "val_loss_at_2000": null,
+  "corner": "no-eval-at-2000"
+ },
+ {
   "file": "tied_embeddings-s1-2f190dc.jsonl",
   "variant": "tied_embeddings",
   "label": "tied_embeddings",
@@ -316,8 +361,17 @@
   "variant": "tied_embeddings",
   "label": "tied_embeddings",
   "seed": 5,
-  "status": "ok",
+  "status": "superseded",
   "val_loss_at_2000": 3.454
+ },
+ {
+  "file": "tied_embeddings-s5-b48936b.jsonl",
+  "variant": "tied_embeddings",
+  "label": "tied_embeddings",
+  "seed": 5,
+  "status": "ok",
+  "val_loss_at_2000": 3.4569,
+  "corner": "numbers-spelled-differently"
  },
  {
   "file": "tied_embeddings-s6-8a3276a.jsonl",
@@ -344,6 +398,15 @@
   "val_loss_at_2000": 3.3675
  },
  {
+  "file": "tied_embeddings-s9-ded731e.jsonl",
+  "variant": "tied_embeddings",
+  "label": "tied_embeddings",
+  "seed": 9,
+  "status": "diverged",
+  "val_loss_at_2000": 3.4384,
+  "corner": "minus-infinity-only"
+ },
+ {
   "file": "wd_0.01-s0-59223de.jsonl",
   "variant": "wd_0.01",
   "label": "wd_0.01",
@@ -368,11 +431,20 @@
   "val_loss_at_2000": 3.3951
  },
  {
-  "file": "wd_0.01-s3-f7d6708.jsonl",
+  "file": "wd_0.01-s3-320634b.jsonl",
   "variant": "wd_0.01",
   "label": "wd_0.01",
   "seed": 3,
   "status": "ok",
+  "val_loss_at_2000": 3.4485,
+  "corner": "exactly-ten"
+ },
+ {
+  "file": "wd_0.01-s3-f7d6708.jsonl",
+  "variant": "wd_0.01",
+  "label": "wd_0.01",
+  "seed": 3,
+  "status": "superseded",
   "val_loss_at_2000": 3.4485
  },
  {
@@ -396,7 +468,7 @@
   "variant": "wd_0.01",
   "label": "wd_0.01",
   "seed": 6,
-  "status": "ok",
+  "status": "superseded",
   "val_loss_at_2000": 3.4122
  },
  {
@@ -406,6 +478,15 @@
   "seed": 7,
   "status": "diverged",
   "val_loss_at_2000": 3.3941
+ },
+ {
+  "file": "wd_0.01-s8-86b4934.jsonl",
+  "variant": "wd_0.01",
+  "label": "wd_0.01",
+  "seed": 6,
+  "status": "ok",
+  "val_loss_at_2000": 3.4122,
+  "corner": "file-name-seed"
  },
  {
   "file": "wd_0.01-s8-d18b195.jsonl",

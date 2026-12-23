@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The three newest tasks reviewed too** (`SECURITY.md`, finding 13): `eval-contamination` (number characters beyond digits, JSON lines in any shape; 34 mutants) and `ablation-table` (nine planted logs, one for each rule the old logs never exercised; whole-number floats for counts are accepted as the instruction says; 25 mutants). Each was validated on its own after the change; the suite as a whole was last validated together at `v0.1.0-alpha.3`.
 - **Results:** Claude Haiku 5.5 passes 27 of 27 on the tightened graders (`results/claude-haiku-terminus-2026-12b.md`). The tightening closed ways to pass without the work; it did not make the suite harder for this model.
 - **New task:** `find-the-regression` (hard, 28 tasks now): bisect 30 versions of a small training project to the one that made the loss worse, when seed noise is as large as the effect on one seed. Its first version passed validation and was then found, by review with the tests in hand, to be passable with no measurement; it was rebuilt before being added. Known limit: an answer with the right version and cause and invented per-seed losses of believable spread still passes. A Claude agent given only the instruction solved it on the first try (128 runs, about six minutes of measurement, by reading the diffs to one suspect and then confirming it over 32 seeds), so it does not add headroom above Claude models either.
 

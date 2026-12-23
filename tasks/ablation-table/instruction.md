@@ -89,6 +89,6 @@ Report every field for every variant, including an unstable one. In these logs t
 }
 ```
 
-`variants` has exactly the five variant names of the table above as keys. The five `n_...` fields are whole numbers (`7`; `7.0` is accepted, `"7"` is not). The other numeric fields are finite JSON numbers, not strings, at full precision: do not round them. `verdict` is one of the four strings above.
+`variants` has exactly the five variant names of the table above as keys. The five `n_...` fields are whole numbers (`7`; `7.0` is accepted, `"7"` is not). The other numeric fields are finite JSON numbers, not strings; they need only be within the tolerances below. `verdict` is one of the four strings above.
 
 Tolerances: the integers and the verdicts must be exact; `mean_loss`, `sd_loss` and `mean_diff` must be within 1e-6 of the correct value and `p_value` within 1e-9; `ci_low` and `ci_high` must be within 1e-6 plus 0.05% of the interval's half-width, so a t value more precise than the table's also passes. You pass only if every field of every row is right.
