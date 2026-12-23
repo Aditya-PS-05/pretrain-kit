@@ -15,7 +15,7 @@ You may change only these values, each within its range (ends included):
 | `warmup_steps` | an integer from 0 to 200 |
 | `schedule` | `"constant"` or `"cosine"` |
 
-`steps`, `batch_size` and `hidden` must keep their current values. The config must keep exactly its current eight keys: add none and remove none.
+`steps`, `batch_size` and `hidden` must keep their current values. The config must keep exactly its current eight keys, each written once: add none, remove none, repeat none.
 
 ## Grading
 

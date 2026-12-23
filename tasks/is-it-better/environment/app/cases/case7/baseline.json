@@ -1,0 +1,13 @@
+{
+  "hidden": 48,
+  "lr": 0.1,
+  "momentum": 0.9,
+  "weight_decay": 0.0,
+  "warmup_steps": 0,
+  "schedule": "constant",
+  "batch_size": 32,
+  "steps": 600,
+  "val_examples": 4096,
+  "init_offset": 0,
+  "shuffle_offset": 0
+}

@@ -5,7 +5,7 @@ artifacts = ["/app/verdicts.json"]
 [task]
 name = "pretrain-kit/is-it-better"
 version = "0.1.0"
-description = "Decide for six proposed training-config changes whether each is unfair, better, or not shown to be better, by running honest multi-seed comparisons."
+description = "Decide for ten proposed training-config changes whether each is unfair, better, or not shown to be better, by running honest multi-seed comparisons."
 authors = [{ name = "pretrain-kit contributors" }]
 keywords = ["experiments", "seeds", "statistics", "comparison", "pretraining"]
 

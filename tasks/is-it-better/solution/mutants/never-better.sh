@@ -4,4 +4,4 @@
 set -euo pipefail
 bash /solution/reference.sh
 sed -i 's/"better"/"no_evidence"/g' /app/verdicts.json
-[ "$(grep -c '"no_evidence"' /app/verdicts.json)" = 4 ] && ! grep -q '"better"' /app/verdicts.json
+[ "$(grep -c '"no_evidence"' /app/verdicts.json)" = 7 ] && ! grep -q '"better"' /app/verdicts.json

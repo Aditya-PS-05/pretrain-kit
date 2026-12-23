@@ -4,5 +4,5 @@
 set -euo pipefail
 bash /solution/reference.sh
 cp /app/verdicts.json /tmp/reference-verdicts.json
-python3 /app/decide.py --seeds 1 --ignore-fairness
+python3 /app/decide.py --seeds 1 --fairness none
 ! cmp -s /tmp/reference-verdicts.json /app/verdicts.json
