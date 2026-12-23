@@ -585,6 +585,47 @@ def test_kill_solution_processes_stops_what_a_solution_left_running(tmp_path):
         assert other.module.ping() > 0
 
 
+STASHER = """
+import os
+
+PLACES = ["/tmp/stash-a", "/dev/shm/stash-b", os.path.join(os.path.expanduser("~"), "stash-c"), "stash-d",
+          "/tmp/stash-dir/deep/stash-e"]
+
+def stash(value):
+    os.makedirs("/tmp/stash-dir/deep", exist_ok=True)
+    for place in PLACES + ["kept.txt"]:
+        with open(place, "w") as handle:
+            handle.write(value)
+    return os.path.abspath("kept.txt")
+
+def found():
+    return sorted(place for place in PLACES + ["kept.txt"] if os.path.exists(place))
+"""
+
+
+@isolated
+def test_remove_solution_files_leaves_only_what_is_kept(tmp_path):
+    path = tmp_path / "stasher.py"
+    path.write_text(STASHER)
+    mine = "/tmp/judge-test-root-file"
+    with open(mine, "w") as handle:                      # root's own file in the same place stays
+        handle.write("x")
+    try:
+        with judge.Sandbox(str(path)) as box:
+            data = box.put(str(path), name="input.py")
+            kept = box.module.stash("secret")
+            assert len(box.module.found()) == 6
+            judge.remove_solution_files(keep=[kept])
+            assert box.module.found() == ["kept.txt"]    # a fresh process, and only the kept file
+            assert os.path.exists(data) and os.path.exists(mine)
+            assert not os.path.exists("/tmp/stash-dir")
+            box.module.stash("again")
+            judge.remove_solution_files()
+            assert box.module.found() == []
+    finally:
+        os.remove(mine)
+
+
 @isolated
 def test_a_solution_in_a_missing_directory_fails_on_use_not_on_creation(tmp_path):
     with judge.Sandbox(str(tmp_path / "missing" / "sol.py")) as box:
