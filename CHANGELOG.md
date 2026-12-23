@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **New task:** `find-the-regression` (hard, 28 tasks now): bisect 30 versions of a small training project to the one that made the loss worse, when seed noise is as large as the effect on one seed. Its first version passed validation and was then found, by review with the tests in hand, to be passable with no measurement; it was rebuilt before being added. Known limit: an answer with the right version and cause and invented per-seed losses of believable spread still passes.
+
 ## 0.1.0-alpha.3 (2026-12-24)
 
 - **Graders tightened on every older task.** A review with the tests in hand built and graded 54 submissions that fell short of their instruction and scored 1.0, at least one on each of 22 tasks, and three correct solutions that were failed (`SECURITY.md`, finding 13). Tests now draw inputs at run time where a reference exists, cover the missed corners by hand-worked cases, and measure from outside the solution's process; instructions state what is newly required. Results in `results/` predate this and have not been repeated.

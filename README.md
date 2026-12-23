@@ -113,13 +113,14 @@ uvx harbor@0.30.0 init -t pretrain-kit/<name> -o tasks
 python3 scripts/validate_tasks.py <name>
 ```
 
-The validator requires the reference solution to score 1.0, a do-nothing agent to score 0.0, every wrong solution in `solution/mutants/` to score 0.0, and two cheating solutions to score 0.0 (for the 23 tasks whose answer is a Python file; the other four hand in a JSON file that is only read). Tests load the agent's code through `tests/judge.py`; `python3 scripts/sync_shared.py <name>` installs it.
+The validator requires the reference solution to score 1.0, a do-nothing agent to score 0.0, every wrong solution in `solution/mutants/` to score 0.0, and two cheating solutions to score 0.0 (for the 23 tasks whose answer is a Python file; the other five hand in a JSON file that is only read). Tests load the agent's code through `tests/judge.py`; `python3 scripts/sync_shared.py <name>` installs it.
 
 ## Develop
 
 ```bash
 docker build -t pretrain-kit-base-torch:warm - < shared/base-torch.Dockerfile   # once: the image the judge tests run in
 scripts/check_all.sh                     # everything below, in order; stops at the first failure
+PTK_STATIC_ONLY=1 scripts/check_all.sh   # the same without the last step, which runs every task in Docker for hours
 ```
 
 Or one at a time:
