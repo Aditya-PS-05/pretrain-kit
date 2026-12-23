@@ -7,7 +7,7 @@ Read [tasks/AUTHORING.md](tasks/AUTHORING.md) first; it is the whole contract. I
 1. `python3 scripts/validate_tasks.py <task>` prints `OK`: the reference scores 1.0, and a do-nothing agent, every mutant and both cheats score 0.
 2. A second correct solution, written differently from the reference, also scores 1.0 (`python3 scripts/try_solution.py <task> <folder>`). Tests must not demand one implementation.
 3. Someone who has read only `instruction.md` can solve it. Have a person or a model try, and fix every sentence they had to guess at.
-4. For a hard task, someone has tried to score 1.0 without doing the work, with the tests' source in hand. Each cheat that worked becomes a mutant. `SECURITY.md`, finding 12, shows what such a pass found in three tasks that had already passed steps 1 to 3.
+4. Someone has tried to score 1.0 without doing the work, with the tests' source in hand, and each attempt was graded, not argued about. Each one that worked becomes a mutant. This is for every task, not only hard ones: `SECURITY.md`, findings 12 and 13, show that such a pass found a passing shortfall in every one of 25 tasks that had already passed steps 1 to 3.
 
 ## Code and docs
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.3 (2026-12-24)
+
+- **Graders tightened on every older task.** A review with the tests in hand built and graded 54 submissions that fell short of their instruction and scored 1.0, at least one on each of 22 tasks, and three correct solutions that were failed (`SECURITY.md`, finding 13). Tests now draw inputs at run time where a reference exists, cover the missed corners by hand-worked cases, and measure from outside the solution's process; instructions state what is newly required. Results in `results/` predate this and have not been repeated.
+- **New task:** `eval-contamination`. The suite is 27 tasks, validated together on 24 December: 239 mutants and 46 cheats all score 0 (it was 122 mutants over 25 tasks).
+- **Judge:** `remove_solution_files()`, which kills a solution's processes and deletes its files before a step that must depend only on what it handed back.
+- **Stricter for honest solutions too**, each stated in the instruction: `grad-accum` needs a backward pass per chunk (a memory test), `attention-from-scratch` needs a softmax that survives large scores and a gradient to its input, `nan-debug` must not raise on a non-finite loss, `eval-perplexity` asks for per-window losses, `is-it-better` has ten cases.
+
 ## 0.1.0-alpha (2026-12-23)
 
 First version.
