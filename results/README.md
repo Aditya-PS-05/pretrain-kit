@@ -9,6 +9,8 @@ One file per run. Harbor runs can be compared with each other; the blind run can
 | Dec 2026 | Harbor | qwen3.5:9b, 16 GB laptop | terminus-2 | no | 4 of 25 | [qwen3.5-9b-terminus-2026-12.md](qwen3.5-9b-terminus-2026-12.md) |
 | Dec 2026 | Blind, on the host | Claude Opus 5.5 (Claude Code agents) | none | no | 22 of the first 22 | [claude-blind-2026-12.md](claude-blind-2026-12.md) |
 
+The graders have been tightened since these runs. After them, a review with the tests in hand found submissions that scored 1.0 on most tasks while falling short of the instruction (SECURITY.md, finding 13), and each task's tests and instruction were extended. A run's file says which graders it used; a pass recorded here is a pass on the graders of that date, and has not been repeated on the current ones.
+
 Every run here is one attempt per task, which is too few to compare two close configurations: see "What the numbers mean" in the main README.
 
 To add a run: keep its `jobs/<name>/` folder out of git, write a file here that says exactly how it was run (script, model, harness, pack or not, attempts, machine, date) and anything that went wrong, and paste the output of `python3 scripts/scoreboard.py jobs/<name>` under it. Add a row above.

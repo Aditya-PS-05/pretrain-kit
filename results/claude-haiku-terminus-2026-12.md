@@ -1,6 +1,6 @@
 # Claude Haiku 5.5 in terminus-2, December 2026
 
-A real Harbor run on 23–24 December 2026: `scripts/run_claude_cli.sh claude-haiku-5-5`, the 25 tasks then in the suite, one attempt each, without the skills pack, two trials at a time on an Apple M5 laptop that was also building and validating other tasks. The model was called through the signed-in Claude Code (`claude -p` with no tools) by `scripts/claude_code_bridge.py`; the harness was terminus-2. The graders of the three hardest tasks were the tightened ones (SECURITY.md, finding 12).
+A real Harbor run on 23 December 2026: `scripts/run_claude_cli.sh claude-haiku-5-5`, the 25 tasks then in the suite, one attempt each, without the skills pack, two trials at a time on an Apple M5 laptop that was also building and validating other tasks. The model was called through the signed-in Claude Code (`claude -p` with no tools) by `scripts/claude_code_bridge.py`; the harness was terminus-2. The graders of the three hardest tasks were the tightened ones (SECURITY.md, finding 12).
 
 **Result: 25 of 25 tasks passed.**
 
