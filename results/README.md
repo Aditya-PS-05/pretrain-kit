@@ -1,0 +1,13 @@
+# Results
+
+One file per run. Harbor runs can be compared with each other; the blind run cannot (its file says why).
+
+| Run | Kind | Model | Harness | Pack | Tasks passed | File |
+|---|---|---|---|---|---|---|
+| Dec 2026 | Harbor | Claude Sonnet 5.5 | terminus-2 | no | 25 of 25 | [claude-sonnet-terminus-2026-12.md](claude-sonnet-terminus-2026-12.md) |
+| Dec 2026 | Harbor | qwen3.5:9b, 16 GB laptop | terminus-2 | no | 4 of 25 | [qwen3.5-9b-terminus-2026-12.md](qwen3.5-9b-terminus-2026-12.md) |
+| Dec 2026 | Blind, on the host | Claude Opus 5.5 (Claude Code agents) | none | no | 22 of the first 22 | [claude-blind-2026-12.md](claude-blind-2026-12.md) |
+
+Every run here is one attempt per task, which is too few to compare two close configurations: see "What the numbers mean" in the main README.
+
+To add a run: keep its `jobs/<name>/` folder out of git, write a file here that says exactly how it was run (script, model, harness, pack or not, attempts, machine, date) and anything that went wrong, and paste the output of `python3 scripts/scoreboard.py jobs/<name>` under it. Add a row above.

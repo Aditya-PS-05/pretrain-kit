@@ -155,4 +155,4 @@ See [SECURITY.md](SECURITY.md) for the threat model, the December 2026 review an
 
 ## Licence
 
-MIT; see [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+MIT; see [LICENSE](LICENSE). Changes are listed in [CHANGELOG.md](CHANGELOG.md). To add a task, a result or a fix, see [CONTRIBUTING.md](CONTRIBUTING.md).
