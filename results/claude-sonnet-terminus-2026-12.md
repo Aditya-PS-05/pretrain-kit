@@ -1,10 +1,12 @@
 # Claude Sonnet 5.5 in terminus-2, December 2026
 
-Real Harbor runs on 22 December 2026 with `scripts/run_claude_cli.sh claude-sonnet-5-5`: every task, one attempt each, without the skills pack, on an Apple M5 laptop. The first 22 tasks ran in one job, two trials at a time; the three hard tasks (`ddp-equivalence`, `resume-exact`, `tiled-attention`) were added later that day and ran one at a time. The model was called through the signed-in Claude Code (`claude -p` with no tools) by `scripts/claude_code_bridge.py`; the agent harness was terminus-2, in each task's sealed container with the standard network policy. Unlike `claude-blind-2026-12.md`, this is comparable with other Harbor runs.
+Real Harbor runs on 22 December 2026 with `scripts/run_claude_cli.sh claude-sonnet-5-5`: every task, one attempt each, without the skills pack, on an Apple M5 laptop. The first 22 tasks ran in one job, two trials at a time; the three hardest tasks (`ddp-equivalence`, `resume-exact`, `tiled-attention`) were added later that day and ran one at a time. The model was called through the signed-in Claude Code (`claude -p` with no tools) by `scripts/claude_code_bridge.py`; the agent harness was terminus-2, in each task's sealed container with the standard network policy. Unlike `claude-blind-2026-12.md`, this is comparable with other Harbor runs.
+
+The graders of the three hardest tasks were tightened on 23 December after a red-team pass (SECURITY.md, finding 12). The three solutions from this run were graded again with the new tests and still pass.
 
 Token counts are what Claude Code reported per call, and include its cached input.
 
-What it shows: a frontier model passes all 25 tasks in one attempt. The first 22 took a median of 29 seconds each; the hard tasks took 4 min 24 s (`tiled-attention`), 5 min 30 s (`resume-exact`) and 6 min 45 s (`ddp-equivalence`) of wall time including grading. The suite is a floor a capable agent should clear, and its hard tasks are harder but not beyond a frontier model.
+What it shows: a frontier model passes all 25 tasks in one attempt. The first 22 took a median of 29 seconds each; those three took 4 min 24 s (`tiled-attention`), 5 min 30 s (`resume-exact`) and 6 min 45 s (`ddp-equivalence`) of wall time including grading. The suite is a floor a capable agent should clear, and its hardest tasks are harder but not beyond a frontier model.
 
 ## Scoreboard
 

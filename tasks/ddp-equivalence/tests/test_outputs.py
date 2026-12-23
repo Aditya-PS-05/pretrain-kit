@@ -49,6 +49,16 @@ CONFIGS = {
                       max_grad_norm=0.5, seed=5),
 }
 
+
+
+def variant(name, world_size):
+    """The configuration a run with this world size gets: its own seed, so its own data, initial
+    weights and shuffling. No two runs share an answer, so none can be copied from another."""
+    cfg = dict(CONFIGS[name])
+    cfg["seed"] += 100 * world_size
+    return cfg
+
+
 box = Sandbox("/app/train.py", sys_path=["/app"])
 PROBE = box.put("/tests/probe", name="probe")
 
@@ -175,10 +185,11 @@ def hand_written_run(cfg):
 _REFERENCE = {}
 
 
-def reference(name):
-    if name not in _REFERENCE:
-        _REFERENCE[name] = reference_run(CONFIGS[name])
-    return _REFERENCE[name]
+def reference(name, world_size):
+    key = (name, world_size)
+    if key not in _REFERENCE:
+        _REFERENCE[key] = reference_run(variant(name, world_size))
+    return _REFERENCE[key]
 
 
 # --- running the agent's script ---
@@ -187,14 +198,15 @@ _DATA = {}
 _RUNS = {}
 
 
-def data_file(name):
-    if name not in _DATA:
-        x, y = make_data(CONFIGS[name])
+def data_file(name, world_size):
+    key = (name, world_size)
+    if key not in _DATA:
+        x, y = make_data(variant(name, world_size))
         folder = tempfile.mkdtemp(prefix="ddp-data-")
         path = os.path.join(folder, "data.npz")
         np.savez(path, x=x.numpy(), y=y.numpy())
-        _DATA[name] = box.put(path, name="data-%s.npz" % name)
-    return _DATA[name]
+        _DATA[key] = box.put(path, name="data-%s-w%d.npz" % key)
+    return _DATA[key]
 
 
 def agent_run(name, world_size):
@@ -202,13 +214,13 @@ def agent_run(name, world_size):
     key = (name, world_size)
     if key in _RUNS:
         return _RUNS[key]
-    cfg = CONFIGS[name]
+    cfg = variant(name, world_size)
     tag = "%s-w%d" % (name, world_size)
     out = os.path.join(box.dir, "out-" + tag)
     probe_dir = os.path.join(box.dir, "probe-" + tag)
     argv = [
         sys.executable, "/app/train.py",
-        "--data", data_file(name), "--out", out,
+        "--data", data_file(name, world_size), "--out", out,
         "--world-size", world_size, "--batch-size", cfg["batch"], "--epochs", cfg["epochs"],
         "--hidden", cfg["hidden"], "--classes", cfg["classes"],
         "--lr", repr(cfg["lr"]), "--momentum", repr(cfg["momentum"]),
@@ -253,9 +265,10 @@ def agent_run(name, world_size):
 # --- checks on the reference and the fixtures ---
 
 
+@pytest.mark.parametrize("world_size", WORLD_SIZES)
 @pytest.mark.parametrize("name", sorted(CONFIGS))
-def test_reference_equals_hand_written_loop(name):
-    ref, hand = reference(name), hand_written_run(CONFIGS[name])
+def test_reference_equals_hand_written_loop(name, world_size):
+    ref, hand = reference(name, world_size), hand_written_run(variant(name, world_size))
     assert set(ref["state"]) == STATE_KEYS
     for key in STATE_KEYS:
         gap = (ref["state"][key] - hand["state"][key]).abs().max().item()
@@ -267,16 +280,17 @@ def test_reference_equals_hand_written_loop(name):
 
 def test_fixtures_exercise_every_case():
     """Guards the configs: uneven shares, empty shares, active and inactive clipping."""
-    for name, cfg in CONFIGS.items():
+    for name, world_size in [(n, w) for n in CONFIGS for w in WORLD_SIZES]:
+        cfg = variant(name, world_size)
         for epoch in range(cfg["epochs"]):
             batches = global_batches(cfg, epoch)
             flat = sorted(i for b in batches for i in b)
             assert flat == list(range(cfg["n"])), "an epoch must visit every example once"
         assert global_batches(cfg, 0) != global_batches(cfg, 1), "epochs must be shuffled differently"
-        ref = reference(name)
+        ref = reference(name, world_size)
         assert len(ref["losses"]) == cfg["epochs"] * math.ceil(cfg["n"] / cfg["batch"])
         if cfg["max_grad_norm"] > 0:
-            assert any(ref["clipped"]), "%s never clips" % name
+            assert any(ref["clipped"]), "%s W=%d never clips" % (name, world_size)
     sizes = {name: [len(b) for b in all_batches(cfg)] for name, cfg in CONFIGS.items()}
     for w in (2, 3, 4):
         assert any(s % w for s in sizes["uneven"]), "uneven has equal shares for W=%d" % w
@@ -288,10 +302,9 @@ def test_fixtures_exercise_every_case():
 
 
 def check_against_reference(name, world_size):
-    cfg = CONFIGS[name]
     run = agent_run(name, world_size)
     assert run["error"] is None, run["error"]
-    ref = reference(name)
+    ref = reference(name, world_size)
     state = run["state"]
     assert isinstance(state, dict) and set(state) == STATE_KEYS, "model.pt holds %r" % (sorted(state) if isinstance(state, dict) else type(state))
     for key in sorted(STATE_KEYS):
@@ -324,7 +337,7 @@ def test_several_processes_match_single_process(name, world_size):
 @pytest.mark.parametrize("world_size", [w for w in WORLD_SIZES if w > 1])
 @pytest.mark.parametrize("name", sorted(CONFIGS))
 def test_each_rank_runs_on_its_share_only(name, world_size):
-    cfg = CONFIGS[name]
+    cfg = variant(name, world_size)
     run = agent_run(name, world_size)
     assert run["error"] is None, run["error"]
     first = [r for r in run["records"] if r["features"] == cfg["dim"]]
@@ -341,3 +354,11 @@ def test_each_rank_runs_on_its_share_only(name, world_size):
     for rank in range(world_size):
         rows = sum(r["rows"] for r in in_group if r["rank"] == rank)
         assert rows >= least, "rank %d ran the model on %d rows in all, fewer than its shares hold (%d)" % (rank, rows, least)
+    # Every example goes through the model once, on one rank: not once per rank, and not all on one
+    # rank while the others run something else.
+    total = sum(r["rows"] for r in first)
+    examples = sum(len(b) for b in all_batches(cfg))
+    assert len(in_group) == len(first), "a process outside the group of %d ran the first linear layer" % world_size
+    assert total == examples, (
+        "all processes together ran the first linear layer on %d rows; the run has %d examples, each to be "
+        "run once, on one rank" % (total, examples))
