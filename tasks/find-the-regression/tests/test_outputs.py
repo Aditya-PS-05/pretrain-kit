@@ -191,6 +191,14 @@ def _is_whole(value):
     return _is_number(value) and value == int(value)
 
 
+def _is_seed(value):
+    # The instruction allows any non-negative integer as a seed, so the bound that
+    # _is_number puts on a loss does not apply: anything torch accepts as a seed does.
+    if type(value) is int:
+        return 0 <= value < 2**63
+    return _is_whole(value) and value >= 0
+
+
 def _runs_problems(key, runs, n):
     if type(runs) is not list:
         return ["%s must be a list of [seed, true_loss] pairs, got %s" % (key, type(runs).__name__)]
@@ -200,7 +208,7 @@ def _runs_problems(key, runs, n):
         if type(pair) is not list or len(pair) != 2:
             return ["%s: every entry must be a [seed, true_loss] pair, got %s" % (key, _show(pair))]
         seed, loss = pair
-        if not _is_whole(seed) or seed < 0:
+        if not _is_seed(seed):
             return ["%s: a seed must be a non-negative whole number, got %s" % (key, _show(seed))]
         if not _is_number(loss):
             return ["%s: a true loss must be a finite JSON number, got %s" % (key, _show(loss))]

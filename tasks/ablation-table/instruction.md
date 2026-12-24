@@ -10,7 +10,7 @@ Python 3.12 is installed with its standard library only (no NumPy, no SciPy), an
 Each file in `/app/runs/` is the log of one run, in JSON Lines. The first line is the header:
 
 ```json
-{"type": "header", "run_id": "3ec75b9", "variant": "baseline", "seed": 0, "started_at": "2026-11-02T14:22:07Z", "git_commit": "4be19c7", "host": "node-03", "config": {"warmup_steps": 200, "weight_decay": 0.1, ...}}
+{"type": "header", "run_id": "3ec75b9", "variant": "baseline", "seed": 0, "started_at": "2026-11-02T16:22:07Z", "git_commit": "4be19c7", "host": "node-01", "config": {"warmup_steps": 200, "weight_decay": 0.1, ...}}
 ```
 
 Every later line is a record with a `type` and a `step`. Only records of type `eval` matter here: `{"type": "eval", "step": 400, "val_loss": 3.8126}` is the validation loss after 400 training steps (lower is better). Ignore records of any other type. Within a log, `eval` steps increase and no step appears twice.

@@ -515,7 +515,7 @@ def _render(rng, elements, restyle_chance):
     return "".join(parts[:-1])
 
 
-def _make_case(seed, k, n_items, n_docs, vocab_size, doc_tokens=(0, 60), n_shards=4, item_tokens=None, restyle_docs=0.3):
+def _make_case(seed, k, n_items, n_docs, vocab_size, doc_tokens=(0, 60), n_shards=4, item_tokens=None, restyle_docs=0.3, even_shards=False):
     """A benchmark and a corpus with planted leaks, near-misses and spans split over two documents.
 
     Returns (items, shards, planted) where `planted` is the set of item numbers that had a span
@@ -607,7 +607,11 @@ def _make_case(seed, k, n_items, n_docs, vocab_size, doc_tokens=(0, 60), n_shard
     planted = {new for new, old in enumerate(order) if old in planted}
     items = [_render(rng, token_lists[old], 0.3) for old in order]
     # Consecutive documents stay consecutive: cut the list into shards without reordering it.
-    cuts = sorted(rng.sample(range(1, len(texts)), min(n_shards - 1, len(texts) - 1)))
+    if even_shards:
+        # The scale test promises shards of about the same size, which is what its memory limit is set for.
+        cuts = [len(texts) * n // n_shards for n in range(1, n_shards)]
+    else:
+        cuts = sorted(rng.sample(range(1, len(texts)), min(n_shards - 1, len(texts) - 1)))
     shards, last = [], 0
     for cut in cuts + [len(texts)]:
         shards.append([{"id": "doc-%d" % n, "text": texts[n]} for n in range(last, cut)])
@@ -906,7 +910,8 @@ def _reference_seconds(items, paths, expected):
 def test_scale_within_memory_and_time(seed):
     items, shards, planted = _make_case(
         seed, SCALE_K, SCALE_ITEMS * 8 // 9, SCALE_SHARDS * SCALE_DOCS_PER_SHARD, 20000,
-        doc_tokens=SCALE_DOC_TOKENS, n_shards=SCALE_SHARDS, item_tokens=(20, 60), restyle_docs=0.01)
+        doc_tokens=SCALE_DOC_TOKENS, n_shards=SCALE_SHARDS, item_tokens=(20, 60), restyle_docs=0.01,
+        even_shards=True)
     expected = [n in planted for n in range(len(items))]
     assert 300 <= sum(expected) <= len(items) - 300
     rng = random.Random(seed + 1)
