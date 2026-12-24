@@ -29,11 +29,12 @@ import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 VERDICTS = ("better", "worse", "no_evidence", "unfair", "invalid")
 TAIL_BYTES = 65536
 
@@ -515,7 +516,120 @@ def split_command(text, what):
     return parts
 
 
-def run_arms(baseline_cmd, candidate_cmd, metric, seeds, budget_metric, timeout, label, claim_id):
+ACTIVE_FRESH_S = 30        # a comparison that has not touched its marker for this long is not running
+
+
+def active_path():
+    return state_dir() / "active.json"
+
+
+def read_active():
+    """What is running in this project now: {"kind", "id", "done", "total", "started", ...}, or None.
+
+    Judged by how lately the marker was touched, not by a process id: a
+    comparison started in a container is a different process number outside it.
+    """
+    path = active_path()
+    try:
+        if time.time() - path.stat().st_mtime > ACTIVE_FRESH_S:
+            return None
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+class Activity:
+    """Marks a comparison or verification as running, for `ptk wait` and to refuse a second one."""
+
+    def __init__(self, kind, ident, total, label=None):
+        self.state = {"kind": kind, "id": ident, "label": label, "done": 0, "total": total,
+                      "started": time.time(), "pid": os.getpid()}
+        self.stop = threading.Event()
+
+    def _write(self):
+        path = active_path()
+        partial = path.with_name(path.name + ".%d" % os.getpid())
+        partial.write_text(json.dumps(self.state))
+        os.replace(str(partial), str(path))
+
+    def _beat(self):
+        while not self.stop.wait(ACTIVE_FRESH_S / 6.0):
+            try:
+                os.utime(str(active_path()), None)
+            except OSError:
+                pass
+
+    def __enter__(self):
+        running = read_active()
+        if running and running.get("pid") != os.getpid():
+            raise PtkError(
+                "a %s is already running here (%s, %d of %d runs done). Two at once would share the "
+                "processor and slow each other unevenly. Wait for it with `ptk wait`; do not start another."
+                % (running.get("kind"), running.get("id"), running.get("done", 0), running.get("total", 0))
+            )
+        state_dir().mkdir(parents=True, exist_ok=True)
+        self._write()
+        self.thread = threading.Thread(target=self._beat, daemon=True)
+        self.thread.start()
+        return self
+
+    def step(self):
+        self.state["done"] += 1
+        self._write()
+
+    def __exit__(self, *exc):
+        self.stop.set()
+        self.thread.join(timeout=2)
+        try:
+            active_path().unlink()
+        except OSError:
+            pass
+        return False
+
+
+def describe_active(running):
+    minutes = (time.time() - running.get("started", time.time())) / 60.0
+    what = "comparison %s" % running.get("id") if running.get("kind") == "compare" else \
+        "verification %s" % running.get("id")
+    return "%s%s: %d of %d runs done, %.1f minutes so far" % (
+        what, " (%s)" % running["label"] if running.get("label") else "",
+        running.get("done", 0), running.get("total", 0), minutes)
+
+
+def wait(max_seconds=540.0, poll=2.0, out=None):
+    """Block until the comparison running in this project ends, or max_seconds pass.
+
+    For callers whose shell gives up on a long command and leaves it running:
+    one call of this replaces polling. Returns "none", "finished" or "running".
+    """
+    out = out or sys.stdout
+    began, seen = time.time(), None
+    while True:
+        running = read_active()
+        if running is None:
+            break
+        seen = running
+        if time.time() - began >= max_seconds:
+            print("still running: %s.\nRun `ptk wait` again. Do not start another comparison meanwhile."
+                  % describe_active(running), file=out)
+            return "running"
+        time.sleep(poll)
+    if seen is None:
+        print("nothing is running here.", file=out)
+        latest = [r for r in read_ledger() if r.get("type") in ("claim", "verify")]
+        if latest:
+            print("The last result recorded:\n" + format_result(latest[-1]), file=out)
+        return "none"
+    record = [r for r in read_ledger() if r.get("id") == seen.get("id") and r.get("type") in ("claim", "verify")]
+    if record:
+        print("finished.\n" + format_result(record[-1]), file=out)
+    else:
+        print("it ended without recording a result (%s): it was stopped or it crashed. Run it again."
+              % describe_active(seen), file=out)
+    return "finished"
+
+
+def run_arms(baseline_cmd, candidate_cmd, metric, seeds, budget_metric, timeout, label, claim_id, activity=None):
     rows, problems = [], []
     for seed in seeds:
         row = {"seed": seed}
@@ -538,6 +652,8 @@ def run_arms(baseline_cmd, candidate_cmd, metric, seeds, budget_metric, timeout,
             row[arm + "_budget"] = record["metrics"].get(fields[0]) if fields else None
             row[arm + "_budgets"] = {field: record["metrics"].get(field) for field in fields}
             row[arm + "_wall_s"] = record.get("wall_s")
+            if activity:
+                activity.step()
         rows.append(row)
     return rows, problems
 
@@ -687,29 +803,31 @@ def compare(baseline, candidate, metric, goal="min", seeds=5, seed_start=0, alph
     claim_id = new_id("c")
     seed_list = list(range(seed_start, seed_start + seeds))
     tree = tree_fingerprint()
-    rows, problems = run_arms(baseline_cmd, candidate_cmd, metric, seed_list, budget_metric, timeout, label, claim_id)
-    result = judge(rows, problems, goal, alpha, budget_metric, budget_tolerance)
-    if guard_changes():
-        result["verdict"] = "invalid"
-        result["reason"] = "guarded files changed while the comparison was running"
-    elif tree != tree_fingerprint():
-        result["notes"].append("code in the project changed while the comparison was running: "
-                               "the runs may not all have used the same code")
-    if not hashes:
-        result["notes"].append("no files are guarded: nothing checks that the evaluation and the data "
-                               "are the same as in earlier claims (`ptk guard add <paths>`)")
-    if metric.lower().startswith("test"):
-        result["notes"].append("this looks like a test-split score. Choose between methods on validation; "
-                               "every choice made on the test split makes its final number less honest")
-    claim = {
-        "type": "claim", "id": claim_id, "time": now(), "label": label,
-        "baseline": baseline, "candidate": candidate, "metric": metric, "goal": goal,
-        "alpha": alpha, "budget_metric": budget_metric or None, "budget_tolerance": budget_tolerance,
-        "seeds": seed_list, "guard": hashes, "tree": tree, "files": command_files(baseline, candidate),
-    }
-    claim.update(result)
-    append_record(claim)
-    return claim
+    with Activity("compare", claim_id, 2 * len(seed_list), label) as activity:
+        rows, problems = run_arms(baseline_cmd, candidate_cmd, metric, seed_list, budget_metric, timeout, label,
+                                  claim_id, activity)
+        result = judge(rows, problems, goal, alpha, budget_metric, budget_tolerance)
+        if guard_changes():
+            result["verdict"] = "invalid"
+            result["reason"] = "guarded files changed while the comparison was running"
+        elif tree != tree_fingerprint():
+            result["notes"].append("code in the project changed while the comparison was running: "
+                                   "the runs may not all have used the same code")
+        if not hashes:
+            result["notes"].append("no files are guarded: nothing checks that the evaluation and the data "
+                                   "are the same as in earlier claims (`ptk guard add <paths>`)")
+        if metric.lower().startswith("test"):
+            result["notes"].append("this looks like a test-split score. Choose between methods on validation; "
+                                   "every choice made on the test split makes its final number less honest")
+        claim = {
+            "type": "claim", "id": claim_id, "time": now(), "label": label,
+            "baseline": baseline, "candidate": candidate, "metric": metric, "goal": goal,
+            "alpha": alpha, "budget_metric": budget_metric or None, "budget_tolerance": budget_tolerance,
+            "seeds": seed_list, "guard": hashes, "tree": tree, "files": command_files(baseline, candidate),
+        }
+        claim.update(result)
+        append_record(claim)
+        return claim
 
 
 def find_claim(claim_id):
@@ -748,42 +866,43 @@ def verify(claim_id, seeds=None, timeout=None):
     seed_list = list(range(start, start + count))
     verify_id = new_id("v")
     tree = tree_fingerprint()
-    rows, problems = run_arms(
-        split_command(claim["baseline"], "baseline"), split_command(claim["candidate"], "candidate"),
-        claim["metric"], seed_list, claim.get("budget_metric"), timeout, claim.get("label"), verify_id,
-    )
-    result = judge(rows, problems, claim["goal"], claim["alpha"], claim.get("budget_metric"),
-                   claim.get("budget_tolerance", 0.0))
-    if guard_changes():
-        result["verdict"] = "invalid"
-        result["reason"] = "guarded files changed while the verification was running"
-    elif tree != tree_fingerprint():
-        result["notes"].append("code in the project changed while the verification was running: "
-                               "the runs may not all have used the same code")
-    code_changed = claim.get("tree") is not None and tree is not None and tree != claim.get("tree")
-    if code_changed:
-        result["notes"].append(
-            "files in the project have changed since the claim was made, so this ran the claim's "
-            "commands on different code. It counts as a repeat only if the change cannot affect them"
-        )
-    elif claim.get("tree") is None or tree is None:
-        result["notes"].append("whether the code is unchanged since the claim could not be checked: the "
-                               "project is not under git here, or git tracks no file of this folder")
-    if "files" in claim:
-        now_files = command_files(claim["baseline"], claim["candidate"])
-        moved = sorted(path for path in set(claim["files"]) | set(now_files) if claim["files"].get(path) != now_files.get(path))
-        if moved:
-            code_changed = True
-            result["notes"].append("files the commands name have changed since the claim was made (%s), so "
-                                   "this did not repeat the same experiment" % ", ".join(moved))
-    record = {
-        "type": "verify", "id": verify_id, "claim": claim["id"], "time": now(), "seeds": seed_list,
-        "claimed": claim["verdict"], "replicated": result["verdict"] == claim["verdict"],
-        "metric": claim["metric"], "goal": claim["goal"], "tree": tree, "code_changed": code_changed,
-    }
-    record.update(result)
-    append_record(record)
-    return record
+    with Activity("verify", verify_id, 2 * len(seed_list), claim.get("label")) as activity:
+        rows, problems = run_arms(
+            split_command(claim["baseline"], "baseline"), split_command(claim["candidate"], "candidate"),
+            claim["metric"], seed_list, claim.get("budget_metric"), timeout, claim.get("label"), verify_id,
+         activity=activity)
+        result = judge(rows, problems, claim["goal"], claim["alpha"], claim.get("budget_metric"),
+                       claim.get("budget_tolerance", 0.0))
+        if guard_changes():
+            result["verdict"] = "invalid"
+            result["reason"] = "guarded files changed while the verification was running"
+        elif tree != tree_fingerprint():
+            result["notes"].append("code in the project changed while the verification was running: "
+                                   "the runs may not all have used the same code")
+        code_changed = claim.get("tree") is not None and tree is not None and tree != claim.get("tree")
+        if code_changed:
+            result["notes"].append(
+                "files in the project have changed since the claim was made, so this ran the claim's "
+                "commands on different code. It counts as a repeat only if the change cannot affect them"
+            )
+        elif claim.get("tree") is None or tree is None:
+            result["notes"].append("whether the code is unchanged since the claim could not be checked: the "
+                                   "project is not under git here, or git tracks no file of this folder")
+        if "files" in claim:
+            now_files = command_files(claim["baseline"], claim["candidate"])
+            moved = sorted(path for path in set(claim["files"]) | set(now_files) if claim["files"].get(path) != now_files.get(path))
+            if moved:
+                code_changed = True
+                result["notes"].append("files the commands name have changed since the claim was made (%s), so "
+                                       "this did not repeat the same experiment" % ", ".join(moved))
+        record = {
+            "type": "verify", "id": verify_id, "claim": claim["id"], "time": now(), "seeds": seed_list,
+            "claimed": claim["verdict"], "replicated": result["verdict"] == claim["verdict"],
+            "metric": claim["metric"], "goal": claim["goal"], "tree": tree, "code_changed": code_changed,
+        }
+        record.update(result)
+        append_record(record)
+        return record
 
 
 # ------------------------------------------------------------------ output
@@ -930,6 +1049,10 @@ def build_parser():
     ledger.add_argument("--json", action="store_true")
 
     sub.add_parser("report", help="table of claims and whether they replicated")
+    wait_ = sub.add_parser("wait", help="block until the comparison running here ends, then print its result")
+    wait_.add_argument("--max-seconds", type=float, default=540.0,
+                       help="give up waiting after this long and say how far it has got (default 540, "
+                            "under the ten minutes many agent shells allow a command)")
     return parser
 
 
@@ -957,6 +1080,9 @@ def main(argv=None):
             record = verify(args.claim_id, seeds=args.seeds, timeout=args.timeout)
             print(json.dumps(record, sort_keys=True) if args.json else format_result(record))
             return 0 if record["replicated"] else 1
+        if args.command == "wait":
+            wait(max_seconds=args.max_seconds)
+            return 0
         if args.command == "guard":
             if args.action == "add":
                 if not args.paths:

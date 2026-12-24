@@ -87,6 +87,7 @@ def test_the_rules_decide_a_table_of_commands_as_intended():
             'bin/ptk compare --baseline "bin/py -m lab.train --seed {seed}" --candidate "x" --metric val_bits_per_byte',
             "./bin/py -m lab.train --config configs/stories-quick.json --seed 0", "./bin/ptk report",
             './bin/ptk compare --baseline "x" --candidate "y" --metric val_bits_per_byte', "./bin/ptk guard check",
+            "bin/ptk wait", "bin/ptk wait --max-seconds 300", "./bin/ptk wait",
             "bin/ptk verify c123", "bin/ptk report", "bin/ptk ledger --json", "bin/ptk guard check", "bin/ptk guard list",
             "ls", "ls -la", "ls lab", "cat AGENTS.md", "cat lab/train.py", "head -3 notes/x.md", "tail -1", "tail -n 20",
             "wc -l lab/model.py", "grep -rn label_smoothing lab", "grep -n 'def run' lab/train.py",

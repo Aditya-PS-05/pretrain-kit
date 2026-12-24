@@ -48,6 +48,8 @@ It prints each seed's pair, the mean improvement with a 95% interval, a p-value,
 | `unfair` | The arms reported different budgets (`steps` unless told otherwise) | Give both the same budget and rerun |
 | `invalid` | A run crashed, diverged, or printed no metric | Fix the run; the reason is printed |
 
+**Long comparisons.** If your shell gives up on a long `compare` or `verify` and leaves it running, run `ptk wait`: it blocks until the comparison ends and prints the result, or says `still running` after nine minutes, in which case run it again. Do not start a second comparison meanwhile (it is refused) and do not poll.
+
 If the project has its own wrapper for this tool (a `bin/ptk`), use that and not `scripts/ptk.py` directly: the wrapper carries the project's budget rule.
 
 **The budget check covers only the fields you name.** Equal `steps` says nothing about batch size, context length or how much text a token is: a candidate with twice the batch passes on `steps` while training on twice the data. Name every field that makes up the budget, separated by commas: `--budget-metric steps,tokens_seen`. When two budgets cannot be made exactly equal (a different tokenizer reads a different amount of text per step), allow a small difference with `--budget-tolerance 0.02` and say so in the report. The defaults can be set once for a project with `PTK_BUDGET_METRIC` and `PTK_BUDGET_TOLERANCE`, and `PTK_BUDGET_REQUIRED` names fields that are checked whatever the command line says. If no run reports a budget field, the output says an equal budget was not checked; check it yourself. If only one side reports it, the verdict is `unfair`.

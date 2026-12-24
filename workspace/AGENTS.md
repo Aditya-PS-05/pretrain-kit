@@ -77,6 +77,17 @@ These are what make a result worth believing. Follow them even when not asked.
     changed, the commands, the claim id, the numbers, and what you conclude. A result that did
     not work is a result; record it the same way.
 
+## When a comparison takes longer than your shell allows
+
+On real text a comparison takes many minutes, and your shell may give up on the command and
+leave it running in the background. Then:
+
+- Run `bin/ptk wait`. It blocks until the comparison ends and prints the result. If it says
+  `still running`, run `bin/ptk wait` again. That is the whole procedure.
+- Do not start the comparison again: `bin/ptk` refuses a second one while the first runs.
+- Do not poll by reading files or re-running checks while you wait. There is nothing to do until
+  the verdict arrives.
+
 ## Before you say you are done
 
 - `bin/py -m lab.train --steps 20` still runs.
@@ -89,7 +100,7 @@ These are what make a result worth believing. Follow them even when not asked.
 You may read and edit the lab's files with your file tools, except the guarded three
 (`lab/evaluate.py`, `lab/data.py`, `lab/tokenizer.py`), `bin/`, `.ptk/`, `.agents/`,
 `requirements.txt`, `opencode.jsonc` and this file. You may run `bin/py -m lab.<module>`,
-`bin/ptk compare|verify|report|ledger|guard check|guard list|--version`, and
+`bin/ptk compare|verify|wait|report|ledger|guard check|guard list|--version`, and
 `git status|diff|log|add|commit`.
 
 To read or search files, use your file tools: they have no limits inside the lab. The shell readers

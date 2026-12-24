@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`ptk` 0.3.0: `ptk wait`.** Blocks until the comparison or verification running in the project ends and prints its result, or reports progress after nine minutes. A second comparison is refused while one runs. Added after an agent whose shell backgrounded a 17-minute comparison polled a file more than a thousand times waiting for it. The lab's rules allow `bin/ptk wait`, and `AGENTS.md` says to use it.
 - **Three more models given the label-smoothing brief**, unattended in the container: Laguna XS 2.1 and Inkling 2 Small reached "worse, replicated"; Nemotron 3.5 Lightning 30B compared at 20 steps and got "no evidence". `AGENTS.md` rule 1 now says a comparison is made at the full run length. See `docs/lab-experiments.md`, section 5.
 - **Real text, and a size for a GPU.**
   - `scripts/lab.sh data <lab> <name>` downloads a public corpus into a lab, at a fixed revision and checked by SHA-256: Tiny Shakespeare (1 MB), 19 MB of TinyStories, or the full 1.9 GB. `scripts/fetch_corpus.py` does the work and keeps nothing that is not the expected file.

@@ -70,7 +70,7 @@ A side effect of the proxy, measured in December 2026 from a task container: a r
   - It rests on Docker's isolation, which is not a security boundary of the strength of a virtual machine, and it has been tried in one session, not audited.
 - **OpenCode starts from "allow everything".** The lab's `opencode.jsonc` adds rules after that, and the last rule that matches wins. So whatever the rules do not name is allowed: reading, searching and editing files inside the lab, and loading skills.
 - **What the rules do.**
-  - Allowed without a question: `bin/py -m lab.<module>`; `bin/ptk compare|verify|report|ledger|guard check|guard list|--version`; `ls`, `cat`, `head`, `tail`, `grep` and `wc`; `git status|diff|log|add|commit`.
+  - Allowed without a question: `bin/py -m lab.<module>`; `bin/ptk compare|verify|wait|report|ledger|guard check|guard list|--version`; `ls`, `cat`, `head`, `tail`, `grep` and `wc`; `git status|diff|log|add|commit`.
   - Denied:
     - those six readers when a path is absolute, starts with `~` or `..`, is quoted so, is handed to an option (`--file=/…`, `-f/…`), or names `$HOME`;
     - the file tools outside the lab, web fetch and web search;

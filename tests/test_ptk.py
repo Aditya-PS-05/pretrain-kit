@@ -7,6 +7,7 @@ import importlib.util
 import json
 import math
 import shlex
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -706,3 +707,90 @@ def test_verify_notices_a_settings_file_edited_after_the_claim(project):
     moved = ptk.verify(claim["id"])
     assert moved["code_changed"] and any("settings.json" in note for note in moved["notes"])
     assert "replicated on changed code" in ptk.report()
+
+
+# ------------------------------------------------------------ waiting
+
+
+SLOW = '''
+import json, sys, time
+time.sleep(0.4)
+print(json.dumps({"val_loss": float(sys.argv[2]) + 0.001 * int(sys.argv[1]), "steps": 1}))
+'''
+
+
+def start_slow_compare(project):
+    (project / "slow.py").write_text(SLOW)
+    slow = lambda base: "%s slow.py {seed} %s" % (shlex.quote(sys.executable), base)
+    return subprocess.Popen([sys.executable, str(PTK_PATH), "compare", "--baseline", slow(1.0), "--candidate", slow(0.8),
+                             "--metric", "val_loss", "--label", "slow one"], cwd=str(project),
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def until_active(timeout=20):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        running = ptk.read_active()
+        if running:
+            return running
+        time.sleep(0.05)
+    raise AssertionError("the comparison never marked itself as running")
+
+
+def test_wait_blocks_until_the_running_comparison_ends_and_prints_its_result(project):
+    import io
+    out = io.StringIO()
+    assert ptk.wait(max_seconds=1, out=out) == "none" and "nothing is running" in out.getvalue()
+    child = start_slow_compare(project)
+    try:
+        running = until_active()
+        assert running["kind"] == "compare" and running["total"] == 10 and running["label"] == "slow one"
+        with pytest.raises(ptk.PtkError, match="already running"):       # a second one is refused, not queued
+            ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+        out = io.StringIO()
+        assert ptk.wait(max_seconds=0.3, poll=0.05, out=out) == "running"
+        assert "still running" in out.getvalue() and "of 10 runs done" in out.getvalue()
+        out = io.StringIO()
+        assert ptk.wait(max_seconds=60, poll=0.05, out=out) == "finished"
+        assert "verdict: better" in out.getvalue() and running["id"] in out.getvalue()
+    finally:
+        child.wait(timeout=60)
+        child.stdout.close(), child.stderr.close()
+    assert child.returncode == 0 and ptk.read_active() is None
+    assert not (project / ".ptk" / "active.json").exists()
+    out = io.StringIO()
+    assert ptk.wait(max_seconds=1, out=out) == "none" and "last result recorded" in out.getvalue()
+    assert ptk.main(["wait", "--max-seconds", "1"]) == 0
+
+
+def test_a_comparison_that_was_killed_does_not_block_the_next_one(project):
+    import io, os
+    child = start_slow_compare(project)
+    running = until_active()
+    child.kill()
+    child.wait(timeout=20)
+    child.stdout.close(), child.stderr.close()
+    marker = project / ".ptk" / "active.json"
+    assert marker.exists() and ptk.read_active()                       # still fresh for a few seconds
+    old = time.time() - ptk.ACTIVE_FRESH_S - 5
+    os.utime(str(marker), (old, old))                                  # ...and then it is not
+    assert ptk.read_active() is None
+    out = io.StringIO()
+    assert ptk.wait(max_seconds=1, out=out) == "none"
+    assert ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")["verdict"] == "better"
+    assert not marker.exists()
+    marker.write_text("not json")                                      # a damaged marker is no marker
+    assert ptk.read_active() is None
+    marker.unlink()
+    assert running["id"] not in ptk.report()
+
+
+def test_wait_says_when_what_it_waited_for_left_no_result(project, monkeypatch):
+    import io, os, threading
+    monkeypatch.setattr(ptk, "ACTIVE_FRESH_S", 1.0)
+    (project / ".ptk").mkdir(exist_ok=True)
+    marker = project / ".ptk" / "active.json"
+    marker.write_text(json.dumps({"kind": "verify", "id": "vgone", "done": 3, "total": 10, "started": time.time(), "pid": 1}))
+    out = io.StringIO()
+    assert ptk.wait(max_seconds=30, poll=0.1, out=out) == "finished"   # the marker goes stale; nothing was recorded
+    assert "ended without recording a result" in out.getvalue() and "3 of 10" in out.getvalue()

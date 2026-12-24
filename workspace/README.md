@@ -70,6 +70,7 @@ the difference is more than that noise:
                     --candidate "bin/py -m lab.train --seed {seed} --schedule constant" \
                     --metric val_bits_per_byte --label "constant schedule"
     bin/ptk verify <claim id>           # repeat a win on fresh seeds before believing it
+    bin/ptk wait                        # block until the comparison now running ends, then print its result
     bin/ptk report                      # every claim and whether it replicated
 
 In this lab `bin/ptk` calls a comparison unfair unless both sides read the same amount
