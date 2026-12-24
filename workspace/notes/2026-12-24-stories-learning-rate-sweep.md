@@ -17,17 +17,28 @@ settings of the config, with the learning rate varied. An 857,000-parameter mode
 | 2e-3 | 2.033 | 2.017 | 2.035 | 2.028 |
 | 4e-3 | 1.776 | 1.734 | 1.757 | 1.756 |
 | **8e-3** | 1.675 | 1.677 | 1.676 | 1.676 |
+| 1.2e-2 | 1.673 | 1.750 | 1.684 | 1.702 |
 
 ## Reading it
 
-Each doubling helped by far more than the spread between seeds, and 8e-3 is the largest value
-tried, so **the best learning rate may be higher still**: this sweep found the edge of its own
-range, not an optimum. Until higher values are recorded here, treat a method that beats this
-baseline by acting like a larger learning rate as unproven (AGENTS.md, rule 9).
+Up to 8e-3 each doubling helped by far more than the spread between seeds. At 1.2e-2 the mean is
+worse and the seeds no longer agree (a spread of 0.08, against 0.002 at 8e-3), which is what the
+edge of stable training looks like. 8e-3 is the best value tried and has a worse value on both
+sides. The grid is coarse: nothing between 8e-3 and 1.2e-2 was run, and 1.6e-2 and above were not
+run at all.
+
+The same sweep at 400 steps (`--steps 400 --warmup 40`) agrees on the choice and shows how much
+the length of the run matters:
+
+| learning rate | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| 4e-3 | 2.596 | 2.539 | 2.577 | 2.571 |
+| 8e-3 | 2.426 | 2.470 | 2.410 | 2.435 |
+| 1.2e-2 | 3.262 | 3.100 | 2.706 | 3.023 |
 
 ## What this does not cover
 
-Warmup, weight decay, the schedule, the batch size and the model's shape were not swept. At 400
-steps the same model reaches only about 2.4 to 2.6 bits per byte, so the result depends strongly
-on the length of the run: a method that only speeds up early training will look good here. These
+Warmup, weight decay, the schedule, the batch size and the model's shape were not swept. The
+model is still improving fast at 800 steps (2.44 bits per byte at 400 steps, 1.68 at 800), so a
+method that only speeds up early training will look good here: check a win at a longer run too. These
 were single runs, not `ptk` comparisons, so there is no claim id.
