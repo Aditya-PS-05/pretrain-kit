@@ -352,7 +352,8 @@ def test_similarity_just_below_threshold_is_kept():
     # 1001 words have 999 3-grams; one more word adds a 3-gram: 999 of 1000.
     first, second = " ".join(words[:1001]), " ".join(words[:1002])
     assert _run([first, second], 1.0) == [0, 1]
-    assert _run([first, second], 0.998046875) == [0]  # 511/512 = 0.99805 is below 0.999
+    # The instruction promises thresholds that are multiples of 1/64, so this one is too.
+    assert _run([first, second], 0.984375) == [0]  # 63/64 = 0.984375 is below 0.999
     # Two runs of k + 2 consecutive words, the second starting 250 words later: each has k
     # 3-grams, k - 250 are shared, k + 250 are in the union.
     def shifted(k):

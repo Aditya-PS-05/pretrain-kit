@@ -53,10 +53,19 @@ scripts/run_claude_code.sh claude-sonnet-5-5 --skill pack/skills
 
 Trials count against the subscription's usage limits. The script allows only `api.anthropic.com` during the agent's run and checks afterwards that the token did not end up in `jobs/`. Claude Code streams its answers, so the proxy's 15-second limit described above does not affect it.
 
-A hosted model, through any OpenAI-compatible API (this form has not been run yet; it needs a key):
+A hosted model, through an OpenAI-compatible API. Put the key in `.env`, which git ignores, as `NVIDIA_API_KEY=...`, then:
 
 ```bash
-export OPENROUTER_API_KEY=...        # or put it in .env, which git ignores, and pass --env-file .env
+scripts/run_hosted.sh nvidia nvidia/nemotron-3.5-super-vl-120b-a12b            # every task, one attempt
+scripts/run_hosted.sh nvidia nvidia/nemotron-3.5-super-vl-120b-a12b -i 'bpe-*' # only matching tasks
+```
+
+The script knows `nvidia`, `openrouter` and `groq`, and takes any other endpoint as `custom` with `HOSTED_BASE_URL` and `HOSTED_API_KEY`. It uses terminus-2, runs two trials at a time, tells the harness the model's limits, and checks afterwards that the key is not in `jobs/`. NVIDIA's free developer key (from build.nvidia.com, no card) was enough for a full run in December 2026; which models answer on it changes from day to day.
+
+The same thing by hand, with another harness:
+
+```bash
+export OPENROUTER_API_KEY=...
 uvx harbor@0.30.0 run -p tasks -a opencode -m openai/<model-id> \
   --base-url https://openrouter.ai/api/v1 --api-key-name OPENROUTER_API_KEY -k 3 -o jobs
 ```
@@ -140,7 +149,7 @@ python3 scripts/validate_tasks.py        # every task, in Docker: reference, do-
 
 - The tasks measure engineering under a specification: can the agent produce code that is exactly right. They do not measure research taste or the ability to find new ideas.
 - The skills were written by the same people as the tasks, with the tasks in view. A pass-rate gain from loading the pack on these tasks is an upper bound. Measuring the pack fairly needs tasks written by someone who has not read the skills.
-- For scale, three Harbor runs in terminus-2 from December 2026, one attempt per task and no pack: Claude Sonnet 5.5 and Claude Haiku 5.5 each passed 25 of 25 (and Haiku 27 of 27 again after the graders were tightened), and `qwen3.5:9b` on a 16 GB laptop passed 4 of 25, stopped by the time limit in 24 trials. Strong open-weight models fall somewhere between, and that is not yet measured. See `results/`, which also has a blind run by Claude Code agents (22 of the first 22 tasks) and how it differs from a Harbor run.
+- For scale, four Harbor runs in terminus-2 from December 2026, one attempt per task and no pack: Claude Sonnet 5.5 and Claude Haiku 5.5 each passed 25 of 25 (and Haiku 27 of 27 again after the graders were tightened), and `qwen3.5:9b` on a 16 GB laptop passed 4 of 25, stopped by the time limit in 24 trials. Between them, NVIDIA's open-weight Nemotron 3.5 Super (120B), on a hosted API, passed 23 of 28 on the tightened graders; two of its five failures were its own, two were requests the endpoint had not answered when the time limit came, and one was a fault in a test, since fixed. See `results/`, which also has a blind run by Claude Code agents (22 of the first 22 tasks) and how it differs from a Harbor run.
 - The pack only helps a model that opens it. In a December 2026 pilot on the five easy tasks, `qwen3.5:9b` with terminus-2 never read a skill in five trials, although the prompt lists each one with its path. It passed 2 of 5 without the pack and 1 of 5 with it, which is noise at one attempt per task. Check the trajectories under `jobs/` for reads of `SKILL.md` before crediting or blaming the pack.
 - A laptop that sleeps during a run turns trials into time-outs, because the time limits keep counting. On macOS the run scripts and the validator hold the machine awake with `caffeinate`; if you call `uvx harbor` yourself, do the same.
 - A task attempted once tells you little. Use `-k 3` or more before comparing two configurations, and read the interval on the scoreboard.

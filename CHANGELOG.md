@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **First strong open-weight baseline:** NVIDIA Nemotron 3.5 Super (120B), through NVIDIA's hosted API on a free key, passes 23 of 28 (`results/nvidia-nemotron-super-terminus-2026-12.md`). Each failure was reviewed: two are the model's (`bpe-special-tokens`, `resume-exact`), two are requests the endpoint had not answered when the time limit came (`bpe-fast`, `tiled-attention`), and one was a fault in a test.
+- **Fixed, `dedup-near`:** one hidden test used a threshold of 511/512, though the instruction promises multiples of 1/64. A submission that relied on the promise failed it. The test now uses 63/64.
+- **New script:** `scripts/run_hosted.sh` runs the suite against a hosted OpenAI-compatible API (NVIDIA, OpenRouter, Groq or a custom URL), reads only the one key it needs from `.env`, and checks afterwards that the key is not in `jobs/`. `PTK_REQUEST_TIMEOUT` ends a request the endpoint has not answered so that it is sent again.
+
 ## 0.1.0-alpha.4 (2026-12-24)
 
 - **The three newest tasks reviewed too** (`SECURITY.md`, finding 13): `eval-contamination` (number characters beyond digits, JSON lines in any shape; 34 mutants) and `ablation-table` (nine planted logs, one for each rule the old logs never exercised; whole-number floats for counts are accepted as the instruction says; 25 mutants). The whole suite was then validated together on 24 December: 28 tasks, 264 mutants and 46 cheats, all as required.
