@@ -105,6 +105,8 @@ def parse(argv=None):
     p.add_argument("--n-layer", type=int, default=3)
     p.add_argument("--n-head", type=int, default=4)
     p.add_argument("--dropout", type=float, default=0.0)
+    p.add_argument("--positions", choices=("learned", "rotary"), default="learned",
+                   help="how the model knows where a token is: a learned table, or rotary (relative) positions")
     p.add_argument("--data", default=None,
                    help="a text file of documents separated by blank lines (or by <|endoftext|> lines)")
     p.add_argument("--train-bytes", type=int, default=0,
@@ -200,7 +202,8 @@ def run(args):
         return evaluate(model, ids.long().to(device), n_bytes)
 
     model = LM(ModelConfig(vocab_size=tokenizer.vocab_size, context=args.context, d_model=args.d_model,
-                           n_layer=args.n_layer, n_head=args.n_head, dropout=args.dropout)).to(device)
+                           n_layer=args.n_layer, n_head=args.n_head, dropout=args.dropout,
+                           positions=args.positions)).to(device)
     optimizer = make_optimizer(model, args)
     sampler = torch.Generator().manual_seed(args.seed)       # the batches, on the CPU whatever the device
     print("%d parameters, %d training tokens, vocabulary %d, %s"

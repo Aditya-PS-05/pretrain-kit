@@ -1,0 +1,14 @@
+{
+  "_comment": "The quick real-text config with rotary positions, which two agent sessions found to beat the learned table here (docs/lab-experiments.md in the kit; notes/2026-12-24-stories-learning-rate-sweep.md). The stronger baseline to beat. Get the file first: scripts/lab.sh data <lab> tinystories-valid.",
+  "data": "data/tinystories-valid.txt",
+  "steps": 800,
+  "batch_size": 32,
+  "lr": 0.01,
+  "warmup": 80,
+  "context": 128,
+  "d_model": 96,
+  "n_layer": 3,
+  "n_head": 4,
+  "eval_bytes": 1000000,
+  "positions": "rotary"
+}

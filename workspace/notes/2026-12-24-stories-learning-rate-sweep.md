@@ -55,6 +55,22 @@ about 0.05 to 0.08 within each row), so this sweep cannot rank them; 1e-2 has th
 the lab's default. Note the spread: on this config a difference between two methods of less than
 about 0.05 bits per byte will need more than five seeds to show.
 
+## The quick config with rotary positions
+
+`configs/stories-quick-rotary.json`: the same run with `--positions rotary` (25 December 2026).
+
+| learning rate | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| 5e-3 | 1.697 | 1.672 | 1.670 | 1.680 |
+| **1e-2** | 1.622 | 1.632 | 1.636 | 1.630 |
+| 2e-2 | 1.655 | 1.637 | 1.656 | 1.649 |
+| 3e-2 | 1.673 | 1.713 | 1.697 | 1.694 |
+
+1e-2 is best, with a worse value on each side, and the seeds agree to about 0.015: this model is
+steadier than the learned-table one above. Every rotary row beats every learned-table row, so the
+gain from rotary positions (about 0.18 bits per byte at 1e-2) does not come from one side being
+better tuned for its learning rate.
+
 ## What this does not cover
 
 Warmup, weight decay, the schedule, the batch size and the model's shape were not swept. The

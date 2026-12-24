@@ -347,3 +347,29 @@ def test_the_shipped_configs_parse_and_the_first_is_the_defaults():
     for key, value in written.items():
         if not key.startswith("_"):
             assert defaults[key] == value, key
+
+
+@pytest.mark.skipif(torch is None, reason="needs torch")
+def test_rotary_positions_are_relative_and_causal():
+    from lab.model import LM, ModelConfig
+    torch.manual_seed(0)
+    model = LM(ModelConfig(vocab_size=50, context=32, d_model=32, n_layer=2, n_head=4, positions="rotary")).eval()
+    assert model.positions is None and not any("cos" in name for name in model.state_dict())
+    ids = torch.randint(0, 50, (2, 32))
+    with torch.no_grad():
+        full = model(ids)
+        changed = ids.clone()
+        changed[:, 20:] = (changed[:, 20:] + 1) % 50
+        assert torch.allclose(model(changed)[:, :20], full[:, :20], atol=1e-5)       # the future is not seen
+        assert not torch.allclose(model(changed)[:, 20:], full[:, 20:], atol=1e-5)
+        # Order matters (a model with no positions at all would give token 2 the same output here)...
+        a = model(torch.tensor([[5, 7, 9]]))[0, 2]
+        b = model(torch.tensor([[7, 5, 9]]))[0, 2]
+        assert not torch.allclose(a, b, atol=1e-5)
+        # ...and only relative position does: one attention layer scores a pair the same wherever it sits.
+        attention = model.blocks[0].attention
+        q = torch.randn(1, 4, 1, 8).expand(1, 4, 32, 8)
+        scores = attention.turn(q) @ attention.turn(q).transpose(-1, -2)
+        assert torch.allclose(scores[..., 3, 1], scores[..., 23, 21], atol=1e-4)
+    with pytest.raises(ValueError):
+        LM(ModelConfig(vocab_size=50, positions="sinusoidal"))

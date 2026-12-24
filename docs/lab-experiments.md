@@ -293,9 +293,10 @@ Both in the same lab and container, so the platform matches the claims.
   found on the synthetic corpus in section 4. The gain is about three times larger here. It is a textbook
   result, reached properly: three candidates named, a flag with an exact default, equal budgets, a
   replication. It is not a discovery.
-- **The rotary result is not checked against rule 9.** Nobody swept the learning rate for the rotary
-  model; its seeds agree closely (1.625 to 1.643), so it is not riding an instability, but a baseline
-  retuned for it was not run.
+- **The rotary result holds up against rule 9.** We swept the learning rate for the rotary model
+  afterwards (5e-3 to 3e-2, three seeds each, on the host): 1e-2 is best for it too, and every rotary row
+  beats every learned-table row. Rotary positions are now an option in the lab's model
+  (`--positions rotary`), and `configs/stories-quick-rotary.json` is the stronger baseline.
 - **An agent should question a loss as well as a win.** The SwiGLU numbers had the signature of a diverging
   run in them and the agent moved on to its next candidate without looking. The rules ask for a
   replication of a win; nothing asks what a loss with two unharmed seeds means.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Rotary positions in the lab's model** (`--positions rotary`, default unchanged), after two agent sessions found them independently. `configs/stories-quick-rotary.json` is the stronger real-text baseline; its learning rate is swept in `notes/`.
 - **An open question on real text** (`docs/lab-experiments.md`, section 6): the agent found rotary positions again (+0.17 bits per byte, replicated by hand at +0.19 after it ran out of time) and recorded SwiGLU as worse when it was unstable. `AGENTS.md` now asks the agent to read the seeds of a loss.
 - **`ptk` 0.3.0: `ptk wait`.** Blocks until the comparison or verification running in the project ends and prints its result, or reports progress after nine minutes. A second comparison is refused while one runs. Added after an agent whose shell backgrounded a 17-minute comparison polled a file more than a thousand times waiting for it. The lab's rules allow `bin/ptk wait`, and `AGENTS.md` says to use it.
 - **Three more models given the label-smoothing brief**, unattended in the container: Laguna XS 2.1 and Inkling 2 Small reached "worse, replicated"; Nemotron 3.5 Lightning 30B compared at 20 steps and got "no evidence". `AGENTS.md` rule 1 now says a comparison is made at the full run length. See `docs/lab-experiments.md`, section 5.

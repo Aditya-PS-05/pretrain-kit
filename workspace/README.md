@@ -18,7 +18,7 @@ the top of `lab/train.py` describe the rest.
 | File | What it is |
 |---|---|
 | `lab/train.py` | One training run: optimizer, schedule, the loop, the result line |
-| `lab/model.py` | A small decoder-only transformer |
+| `lab/model.py` | A small decoder-only transformer; positions are a learned table or rotary (`--positions`) |
 | `lab/tokenizer.py` | Bytes, or byte-pair encoding |
 | `lab/data.py` | The corpus and its split into train, validation and test |
 | `lab/evaluate.py` | How a model is scored. Pinned, with `lab/data.py` and `lab/tokenizer.py`: see below |
@@ -46,7 +46,7 @@ checked by SHA-256, so that everyone who names a corpus has the same bytes:
 | Name | Size | What | Config |
 |---|---|---|---|
 | `tinyshakespeare` | 1 MB | Shakespeare's plays. A first look; a model memorises it | |
-| `tinystories-valid` | 19 MB | 22,000 short stories in simple English | `configs/stories-quick.json` (half a minute a run), `configs/stories-laptop.json` (two to three minutes, a larger model) |
+| `tinystories-valid` | 19 MB | 22,000 short stories in simple English | `configs/stories-quick.json` (half a minute a run), `configs/stories-quick-rotary.json` (the same with rotary positions: the stronger baseline), `configs/stories-laptop.json` (two to three minutes, a larger model) |
 | `tinystories` | 1.9 GB | 2.1 million of the same | `configs/stories-gpu.json` |
 
 A config file is a JSON object of `lab.train` options. Options on the command
