@@ -194,6 +194,33 @@ def tree_fingerprint():
     return digest.hexdigest()[:16]
 
 
+def command_files(*commands):
+    """{path: hash} of the files the commands name: settings files, data files.
+
+    A settings file moves part of an experiment off the command line, where the
+    ledger records it, into a file that may be new and untracked. Hashing what
+    the commands name lets `ptk verify` say when such a file was edited after
+    the claim. A file over 50 MB is recorded by its size.
+    """
+    found = {}
+    for command in commands:
+        try:
+            words = shlex.split(command.replace("{seed}", "0"))
+        except ValueError:
+            words = command.split()
+        for word in words:
+            for part in [word] + word.split("=")[1:]:
+                path = Path(part)
+                try:
+                    if part in found or part.startswith("-") or not path.is_file():
+                        continue
+                    size = path.stat().st_size
+                    found[part] = "size:%d" % size if size > 50_000_000 else hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+                except OSError:
+                    continue
+    return found
+
+
 def load_guard():
     path = guard_path()
     if not path.is_file():
@@ -678,7 +705,7 @@ def compare(baseline, candidate, metric, goal="min", seeds=5, seed_start=0, alph
         "type": "claim", "id": claim_id, "time": now(), "label": label,
         "baseline": baseline, "candidate": candidate, "metric": metric, "goal": goal,
         "alpha": alpha, "budget_metric": budget_metric or None, "budget_tolerance": budget_tolerance,
-        "seeds": seed_list, "guard": hashes, "tree": tree,
+        "seeds": seed_list, "guard": hashes, "tree": tree, "files": command_files(baseline, candidate),
     }
     claim.update(result)
     append_record(claim)
@@ -733,16 +760,22 @@ def verify(claim_id, seeds=None, timeout=None):
     elif tree != tree_fingerprint():
         result["notes"].append("code in the project changed while the verification was running: "
                                "the runs may not all have used the same code")
-    code_changed = claim.get("tree") is not None and tree != claim.get("tree")
+    code_changed = claim.get("tree") is not None and tree is not None and tree != claim.get("tree")
     if code_changed:
         result["notes"].append(
             "files in the project have changed since the claim was made, so this ran the claim's "
             "commands on different code. It counts as a repeat only if the change cannot affect them"
         )
     elif claim.get("tree") is None or tree is None:
-        code_changed = False
         result["notes"].append("whether the code is unchanged since the claim could not be checked: the "
                                "project is not under git here, or git tracks no file of this folder")
+    if "files" in claim:
+        now_files = command_files(claim["baseline"], claim["candidate"])
+        moved = sorted(path for path in set(claim["files"]) | set(now_files) if claim["files"].get(path) != now_files.get(path))
+        if moved:
+            code_changed = True
+            result["notes"].append("files the commands name have changed since the claim was made (%s), so "
+                                   "this did not repeat the same experiment" % ", ".join(moved))
     record = {
         "type": "verify", "id": verify_id, "claim": claim["id"], "time": now(), "seeds": seed_list,
         "claimed": claim["verdict"], "replicated": result["verdict"] == claim["verdict"],

@@ -22,6 +22,7 @@ What the fields mean:
     bytes_seen          how much training text those steps read: the budget to hold equal
     tokens_seen         the same in tokens
     eval_set            a hash of the validation text: two runs are comparable only if it is equal
+    train_split_bytes   how much training text the run could draw from (smaller with --train-bytes)
     platform, device, threads
                         where the run happened. The same seed gives slightly different numbers on
                         another platform (the lab's container is Linux), so compare runs made in one place
@@ -32,6 +33,7 @@ the same numbers only on the same device with the same --threads: a different
 thread count changes the order of additions, and the last digits with it.
 """
 import argparse
+import json
 import json
 import math
 import platform
@@ -47,8 +49,47 @@ from .evaluate import evaluate
 from .model import LM, ModelConfig
 
 
+def read_config(path, parser):
+    """A JSON object of option names and values, checked against the parser's options."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            given = json.load(handle)
+    except (OSError, ValueError) as exc:
+        parser.error("--config %s: %s" % (path, exc))
+    if not isinstance(given, dict):
+        parser.error("--config %s: expected a JSON object of options" % path)
+    known = {action.dest: action for action in parser._actions}
+    values = {}
+    for key, value in given.items():
+        name = key.lstrip("-").replace("-", "_")
+        if name.startswith("_"):
+            continue                                    # "_comment" and the like
+        action = known.get(name)
+        if action is None or name in ("config", "help"):
+            parser.error("--config %s: there is no option --%s" % (path, key.lstrip("-")))
+        if action.choices and value not in action.choices:
+            parser.error("--config %s: %s must be one of %s" % (path, key, ", ".join(map(str, action.choices))))
+        if isinstance(action, argparse.BooleanOptionalAction):
+            if not isinstance(value, bool):
+                parser.error("--config %s: %s must be true or false" % (path, key))
+        elif action.type in (int, float):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or abs(value) > 1e300 or value != value:
+                parser.error("--config %s: %s must be a number" % (path, key))
+            if action.type is int and value != int(value):
+                parser.error("--config %s: %s must be a whole number" % (path, key))
+            value = action.type(value)
+        elif not isinstance(value, str) or not value.strip():
+            parser.error("--config %s: %s must be text, and not empty (leave it out for the default)" % (path, key))
+        values[name] = value
+    return values
+
+
 def parse(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--config", default=None,
+                   help="a JSON file of options, such as configs/stories-laptop.json: {\"steps\": 2000, ...}. "
+                        "Options given on the command line win over the file (--no-amp turns off an "
+                        "\"amp\": true)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--steps", type=int, default=400)
     p.add_argument("--batch-size", type=int, default=32)
@@ -64,7 +105,14 @@ def parse(argv=None):
     p.add_argument("--n-layer", type=int, default=3)
     p.add_argument("--n-head", type=int, default=4)
     p.add_argument("--dropout", type=float, default=0.0)
-    p.add_argument("--data", default=None, help="a text file of documents separated by blank lines")
+    p.add_argument("--data", default=None,
+                   help="a text file of documents separated by blank lines (or by <|endoftext|> lines)")
+    p.add_argument("--train-bytes", type=int, default=0,
+                   help="train on at most this much of the training split's text (0: all of it). "
+                        "Validation and test are not affected")
+    p.add_argument("--amp", action=argparse.BooleanOptionalAction, default=False,
+                   help="train in 16-bit floats (bfloat16 autocast): several times faster on a recent GPU. "
+                        "Scoring stays in 32-bit. A run with it and a run without are different methods")
     p.add_argument("--documents", type=int, default=3000,
                    help="size of the synthetic corpus the training split is taken from; "
                         "validation and test do not change with it")
@@ -80,10 +128,14 @@ def parse(argv=None):
                    help="auto (a CUDA GPU if there is one, else the CPU), cpu, cuda or mps. Apple's mps is "
                         "never picked by auto: it does not repeat a seed exactly")
     p.add_argument("--threads", type=int, default=0, help="CPU threads; 0 leaves PyTorch's default")
-    p.add_argument("--test", action="store_true", help="also score the test split: for a final result only")
+    p.add_argument("--test", action=argparse.BooleanOptionalAction, default=False,
+                   help="also score the test split: for a final result only")
+    first, _ = p.parse_known_args(argv)
+    if first.config:
+        p.set_defaults(**read_config(first.config, p))
     args = p.parse_args(argv)
     for name, least in (("steps", 0), ("batch_size", 1), ("context", 1), ("warmup", 0), ("eval_every", 0),
-                        ("eval_bytes", 1), ("threads", 0)):
+                        ("eval_bytes", 1), ("threads", 0), ("train_bytes", 0)):
         if getattr(args, name) < least:
             p.error("--%s must be at least %d" % (name.replace("_", "-"), least))
     return args
@@ -125,11 +177,15 @@ def run(args):
     started = time.time()
 
     splits = corpus.load(args.data, args.documents)
+    if args.train_bytes:
+        splits["train"] = corpus.prefix(splits["train"], args.train_bytes)
     tokenizer = tokenizers.build(args.tokenizer, splits["train"], args.vocab_size)
 
     def encoded(documents):
-        return (torch.tensor(tokenizers.encode_split(tokenizer, documents), dtype=torch.long),
-                sum(len(d.encode("utf-8")) + 1 for d in documents))
+        ids = tokenizers.encode_split(tokenizer, documents)
+        # Kept as small integers (the training split can be gigabytes); widened a batch at a time.
+        tensor = torch.frombuffer(ids, dtype=torch.int16 if ids.typecode == "h" else torch.int32)
+        return tensor, sum(len(d.encode("utf-8")) + 1 for d in documents)
 
     train_ids, train_bytes = encoded(splits["train"])
     if len(train_ids) <= args.context + 1:
@@ -141,7 +197,7 @@ def run(args):
 
     def score(name):
         ids, n_bytes = encoded(scored[name])
-        return evaluate(model, ids.to(device), n_bytes)
+        return evaluate(model, ids.long().to(device), n_bytes)
 
     model = LM(ModelConfig(vocab_size=tokenizer.vocab_size, context=args.context, d_model=args.d_model,
                            n_layer=args.n_layer, n_head=args.n_head, dropout=args.dropout)).to(device)
@@ -155,11 +211,12 @@ def run(args):
     train_started = time.time()
     for step in range(1, args.steps + 1):
         starts = torch.randint(0, len(train_ids) - args.context, (args.batch_size,), generator=sampler)
-        batch = torch.stack([train_ids[s : s + args.context + 1] for s in starts]).to(device)
+        batch = torch.stack([train_ids[s : s + args.context + 1] for s in starts]).long().to(device)
         for group in optimizer.param_groups:
             group["lr"] = learning_rate(step - 1, args)
-        logits = model(batch[:, :-1])
-        loss = F.cross_entropy(logits.reshape(-1, logits.shape[-1]), batch[:, 1:].reshape(-1))
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=args.amp):
+            logits = model(batch[:, :-1])
+        loss = F.cross_entropy(logits.float().reshape(-1, logits.shape[-1]), batch[:, 1:].reshape(-1))
         if not torch.isfinite(loss):
             raise SystemExit("the loss is %s at step %d: the run diverged" % (loss.item(), step))
         optimizer.zero_grad(set_to_none=True)
@@ -192,6 +249,7 @@ def run(args):
         "steps": step,
         "tokens_seen": tokens_seen,
         "bytes_seen": round(tokens_seen * train_bytes / len(train_ids)),
+        "train_split_bytes": train_bytes,
         "parameters": model.n_parameters(),
         "tokenizer": args.tokenizer if args.tokenizer == "byte" else "%s-%d" % (args.tokenizer, tokenizer.vocab_size),
         "eval_set": corpus.fingerprint(scored["val"]),
@@ -202,6 +260,8 @@ def run(args):
         "seconds": round(time.time() - started, 2),
         "seed": args.seed,
     }
+    if args.amp:
+        result["amp"] = "bfloat16"
     if stopped_early:
         result["stopped_early"] = True
     if curve:

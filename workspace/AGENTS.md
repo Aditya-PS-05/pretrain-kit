@@ -11,13 +11,16 @@ do the work and report what happened, including when the answer is no.
 - `lab/model.py`: the transformer. `lab/tokenizer.py`: bytes or BPE. `lab/data.py`: the corpus and its split.
 - `lab/evaluate.py`: how a model is scored. **Do not change it.**
 - `bin/py`: Python with the lab's packages. `bin/ptk`: records runs and compares them.
+- `configs/`: settings files for `--config`. `data/`: downloaded corpora, if the person fetched any.
+  A config is the baseline for its own corpus: compare a method against the same config, and
+  never a run on one corpus against a run on another (`eval_set` differs, and `bin/ptk` refuses).
 - `notes/`: one file per experiment, written by you.
 - `.agents/skills/`: longer guides. Open the one that fits before you start that kind of work:
   `experiment-integrity` before any comparison, `training-loop-debugging` when a run diverges or
   will not resume, `tokenizer-engineering`, `data-pipeline-checks`, `architecture-porting`, `scaling-laws`.
 
-A run takes about a quarter of a minute on a laptop CPU and ends with one line of
-JSON on standard output. The fields that matter:
+A run with the default settings takes about a quarter of a minute on a laptop CPU (minutes with
+`configs/stories-laptop.json`) and ends with one line of JSON on standard output. The fields that matter:
 
 - `val_bits_per_byte`: **the number to compare methods on.** Lower is better, and it means the
   same thing whatever the tokenizer. (`val_loss` is per token: never compare it across tokenizers.)
@@ -58,8 +61,10 @@ These are what make a result worth believing. Follow them even when not asked.
    wrong, or your idea needs a change there, stop and say so: that is the person's decision, and
    you must not pin a changed file yourself. To try a new tokenizer or data method, add it in a
    new file and select it with a flag.
-7. **Hold everything else still.** The same `--threads`, `--documents`, `--eval-bytes` and device on
-   both sides. Do not compare runs whose `eval_set` differs.
+7. **Hold everything else still.** The same `--config`, `--data`, `--threads`, `--documents`,
+   `--train-bytes`, `--eval-bytes`, `--amp` and device on both sides, unless that setting is the one
+   thing being tested. Do not compare runs whose `eval_set` differs. Do not edit a config file
+   between a claim and its verification: `ptk` notices that too.
 8. **The test split is for the end.** `--test` scores it. Use it once, for the result you report,
    never to choose between methods.
 9. **Tuning is not a method.** If the idea is a new setting of an existing knob (learning rate,

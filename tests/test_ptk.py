@@ -690,3 +690,19 @@ def test_the_code_fingerprint_covers_the_whole_tree_and_not_documents(project):
         assert ptk.tree_fingerprint() is None                   # git tracks nothing here: not checked, and said so
     finally:
         os_chdir(str(project))
+
+
+def test_verify_notices_a_settings_file_edited_after_the_claim(project):
+    (project / "settings.json").write_text('{"base": 0.8}')
+    (project / "cfg.py").write_text(
+        'import json, sys\nseed = int(sys.argv[1])\nbase = json.load(open(sys.argv[2]))["base"] if len(sys.argv) > 2 else 1.0\n'
+        'print(json.dumps({"val_loss": base + 0.001 * seed, "steps": 1}))\n')
+    run = "%s cfg.py {seed}" % shlex.quote(sys.executable)
+    claim = ptk.compare(run, run + " settings.json", "val_loss")
+    assert claim["verdict"] == "better" and "settings.json" in claim["files"]
+    same = ptk.verify(claim["id"])
+    assert same["replicated"] and not same["code_changed"]
+    (project / "settings.json").write_text('{"base": 0.7}')         # untracked, not Python: only the command names it
+    moved = ptk.verify(claim["id"])
+    assert moved["code_changed"] and any("settings.json" in note for note in moved["notes"])
+    assert "replicated on changed code" in ptk.report()

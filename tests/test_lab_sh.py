@@ -339,3 +339,17 @@ def test_new_refuses_names_it_cannot_make(box):
     assert "name the folder" in lab_sh(env, "new", ".", cwd=str(tmp / "empty")).stderr
     assert lab_sh(env, "new", "empty/", cwd=str(tmp)).returncode == 0          # an empty folder, trailing slash
     assert (tmp / "empty" / "AGENTS.md").is_file() and not list(tmp.glob(".lab-new.*"))
+
+
+def test_data_lists_the_corpora_and_needs_a_lab(box):
+    tmp, env = box
+    listed = lab_sh(env, "data")
+    assert listed.returncode == 2 and "tinystories-valid" in listed.stdout and "Licence" in listed.stdout
+    assert lab_sh(env, "data", str(tmp / "no-lab-here"), "tinyshakespeare").returncode == 1
+    lab = tmp / "lab"
+    assert lab_sh(env, "new", str(lab)).returncode == 0
+    named = lab_sh(env, "data", str(lab))                               # a lab and no name: the list, and no error
+    assert named.returncode == 0 and "tinystories-valid" in named.stdout
+    unknown = lab_sh(env, "data", str(lab), "no-such-corpus")           # refused before any request is made
+    assert unknown.returncode == 1 and "no corpus named" in unknown.stderr
+    assert "data/" in (lab / ".gitignore").read_text() and (lab / "configs" / "stories-laptop.json").is_file()

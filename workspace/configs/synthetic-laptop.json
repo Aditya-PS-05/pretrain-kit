@@ -1,0 +1,17 @@
+{
+  "_comment": "The lab's defaults, written out: the synthetic language, a third of a minute on a laptop CPU. Copy this file to start a config of your own.",
+  "steps": 400,
+  "batch_size": 32,
+  "lr": 0.01,
+  "warmup": 40,
+  "schedule": "cosine",
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "context": 128,
+  "d_model": 96,
+  "n_layer": 3,
+  "n_head": 4,
+  "dropout": 0.0,
+  "tokenizer": "byte",
+  "eval_bytes": 1000000
+}

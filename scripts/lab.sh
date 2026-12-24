@@ -7,6 +7,7 @@
 #   scripts/lab.sh open ~/my-lab          talk to the agent in the lab
 #   scripts/lab.sh ask ~/my-lab "..."     give it one piece of work and wait for the answer
 #   scripts/lab.sh ask ~/my-lab --continue "..."     the same, carrying on its last session
+#   scripts/lab.sh data ~/my-lab <name>   download a public text corpus into the lab (no name: list them)
 #   scripts/lab.sh build                  build the container image for LAB_SANDBOX=docker
 #
 # LAB_SANDBOX=docker runs `open` and `ask` in a container that holds the lab's
@@ -221,6 +222,26 @@ case "$COMMAND" in
     "$(find_opencode)" --version
     ;;
 
+  data)
+    # Download a public corpus into a lab's data/ folder (git ignores it). A step for you, not the
+    # agent: its rules deny downloads.
+    if [ $# -lt 1 ]; then
+      python3 "$ROOT/scripts/fetch_corpus.py" --list
+      echo "usage: scripts/lab.sh data <lab folder> <name>" >&2
+      exit 2
+    fi
+    lab_dir "$1"
+    if [ $# -lt 2 ]; then
+      python3 "$ROOT/scripts/fetch_corpus.py" --list
+      echo "Get one with: scripts/lab.sh data $1 <name>"
+      exit 0
+    fi
+    [ ! -L "$LAB/data" ] || die "$LAB/data is a link: remove it, so the corpus is written into the lab"
+    python3 "$ROOT/scripts/fetch_corpus.py" "$2" "$LAB/data"
+    echo
+    echo "Train on it:  bin/py -m lab.train --data data/$2.txt"
+    [ ! -d "$LAB/configs" ] || echo "Settings for it are in configs/: bin/py -m lab.train --config configs/<file>.json"
+    ;;
   build)
     command -v docker >/dev/null 2>&1 || die "building the image needs Docker"
     # Python, torch and numpy, pinned by hash; then git and the agent on top.

@@ -1,0 +1,13 @@
+{
+  "_comment": "Real text on a laptop CPU: 19 MB of TinyStories, a run of two to three minutes. Get the file first: scripts/lab.sh data <lab> tinystories-valid. The learning rate is the best of a sweep recorded in notes/2026-12-24-stories-learning-rate-sweep.md; nothing else was tuned.",
+  "data": "data/tinystories-valid.txt",
+  "steps": 800,
+  "batch_size": 32,
+  "lr": 0.008,
+  "warmup": 80,
+  "context": 256,
+  "d_model": 128,
+  "n_layer": 4,
+  "n_head": 4,
+  "eval_bytes": 1000000
+}

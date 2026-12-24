@@ -22,11 +22,15 @@ scripts/lab.sh new ~/my-lab          # the code, the skills, ptk, and the agent'
 scripts/lab.sh open ~/my-lab         # talk to the agent
 scripts/lab.sh ask ~/my-lab "Does a constant learning rate do as well as cosine here? Follow AGENTS.md."
 
+scripts/lab.sh data ~/my-lab tinystories-valid     # optional: real text (19 MB of short stories) in place of the built-in corpus
+
 scripts/lab.sh build                 # once: a container image with the agent, Python and torch (about 2 GB)
 LAB_SANDBOX=docker LAB_AUTO=1 scripts/lab.sh ask ~/my-lab "..."      # unattended, confined to the lab's folder
 ```
 
 The agent is [OpenCode](https://opencode.ai) (MIT). `new` writes the model into the lab's `opencode.jsonc`: NVIDIA's hosted Nemotron 3.5 Super (120B, open weights), or whatever `LAB_MODEL` names when the lab is made. After that the lab's file decides. Put the key in `.env` as `NVIDIA_API_KEY=...`; a free developer account at build.nvidia.com gives one. `LAB_MODEL=openrouter/...` and `groq/...` read `OPENROUTER_API_KEY` and `GROQ_API_KEY` the same way, and `LAB_MODEL=ollama/<model>` uses a model served on this machine, with no key (not inside the container). Needs Node.js 22 or later for the install, `uv`, and no GPU: a training run in the lab takes about a quarter of a minute on a laptop CPU.
+
+The lab starts on a built-in synthetic language, which needs no download. `scripts/lab.sh data` fetches a public corpus by name, at a fixed revision and checked by SHA-256: Tiny Shakespeare (1 MB), 19 MB of TinyStories for a laptop, or the full 1.9 GB for a GPU. `configs/` in the lab holds settings for each (`bin/py -m lab.train --config configs/stories-laptop.json`). The GPU config has not been run on a GPU by us: it is a starting point to tune, and its file says so.
 
 The lab's `AGENTS.md` holds the rules the agent works by: baseline first, one change at a time behind a setting, never a conclusion from one seed, equal budgets, a fixed evaluation, tuning is not a method, and a note for every experiment, including the ones that did not work. `ptk` enforces what can be enforced: paired runs over several seeds, both sides reading the same amount of training text, a replication on fresh seeds and unchanged code before a win counts, and a check that the evaluation, the data split and the tokenizer were not touched. See `workspace/README.md`, and `docs/lab-experiments.md` for the first experiments an open-weight agent carried out in a lab: one from a precise brief, one from an open question, and one that asked for a method needing new code.
 

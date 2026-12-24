@@ -1,0 +1,16 @@
+{
+  "_comment": "Real text on one GPU: a 10-million-parameter model on the 1.9 GB TinyStories file. Get the file first: scripts/lab.sh data <lab> tinystories. NOT TUNED AND NOT RUN ON A GPU by the kit's authors: only checked to start and to learn for a few steps. Sweep the learning rate before you compare anything against it (AGENTS.md, rule 9).",
+  "data": "data/tinystories.txt",
+  "train_bytes": 500000000,
+  "steps": 5000,
+  "batch_size": 64,
+  "lr": 0.001,
+  "warmup": 200,
+  "context": 512,
+  "d_model": 384,
+  "n_layer": 6,
+  "n_head": 6,
+  "amp": true,
+  "eval_bytes": 1000000,
+  "eval_every": 500
+}

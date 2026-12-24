@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Real text, and a size for a GPU.**
+  - `scripts/lab.sh data <lab> <name>` downloads a public corpus into a lab, at a fixed revision and checked by SHA-256: Tiny Shakespeare (1 MB), 19 MB of TinyStories, or the full 1.9 GB. `scripts/fetch_corpus.py` does the work and keeps nothing that is not the expected file.
+  - `lab.train --config FILE` reads settings from a JSON file; the command line wins. `configs/` holds the defaults written out, a laptop config for the 19 MB corpus, and a 10-million-parameter config for one GPU. **The GPU config has not been run on a CUDA GPU and is not tuned**; its file and the lab's README say so.
+  - `--train-bytes` trains on part of a large training split. `--amp` trains in bfloat16.
+  - A `--data` file may separate documents with `<|endoftext|>` lines instead of blank lines.
+  - Text is read a line at a time and token ids are kept two bytes each, so a 194 MB file loads in 0.8 GB where it took 1.6 GB. Every number the baseline prints is unchanged, and a test compares the new reader with the old rule on random texts.
 - **A second review, of the fixes themselves: 48 more findings confirmed and fixed.**
   - **`ptk` 0.2.1.**
     - A changed guard could still be accepted without `--repin` by deleting a file and adding its folder again, and through the MCP server, which never asked. Both are closed; re-pinning is refused by default everywhere but `guard add --repin`.

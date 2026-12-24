@@ -4,7 +4,10 @@ Two sources. With no --data, a synthetic language is generated on the spot: no
 download and no licence, and small models learn it in a minute on a laptop CPU,
 with enough structure (agreement across a clause, brackets that must close,
 sums that must be right) for a better method to show up as a lower loss. With
---data FILE, the documents of your own text file, separated by blank lines.
+--data FILE, the documents of a text file: separated by blank lines, or by
+lines holding only <|endoftext|> if the file has any (then blank lines are
+ordinary text inside a document). `scripts/lab.sh data` downloads a few public corpora
+in that form.
 
 The split is by document and depends only on the corpus, never on the training
 seed: every run sees the same train, validation and test documents. Do not
@@ -22,6 +25,7 @@ import re
 DATA_SEED = 20261224          # fixes the synthetic corpus; not the training seed
 EVAL_DOCUMENTS = 3000         # validation and test come from the first this-many synthetic documents
 MIN_DOCUMENTS = 100           # of a --data file: fewer leaves a split empty or too small to mean anything
+END_OF_TEXT = "<|endoftext|>"   # a line of a --data file holding only this separates documents; then blank lines do not
 SPLITS = ("train", "val", "test")
 
 _NOUNS = [("cat", "cats"), ("model", "models"), ("river", "rivers"), ("token", "tokens"), ("child", "children"),
@@ -77,18 +81,53 @@ def synthetic_documents(n_documents=3000, seed=DATA_SEED):
     return [" ".join(_sentence(rng) for _ in range(rng.randrange(3, 12))) for _ in range(n_documents)]
 
 
+def _has_end_of_text(path):
+    """Whether any line of the file is END_OF_TEXT and nothing else."""
+    marker = END_OF_TEXT.encode("ascii")
+    with open(path, "rb") as handle:
+        return any(marker in line and line.strip() == marker for line in handle)
+
+
 def read_documents(path):
-    """The documents of a text file: runs of lines separated by blank lines."""
+    """The documents of a text file.
+
+    If any line of the file holds END_OF_TEXT and nothing else, such lines
+    separate the documents and blank lines are ordinary text. Otherwise blank
+    lines separate them. END_OF_TEXT inside a line is ordinary text either way,
+    so a document that merely mentions it does not change how the file is read.
+
+    Read a line at a time, so that a file of a gigabyte costs about its own
+    size in memory and not several times that.
+    """
+    marked = _has_end_of_text(path)
+    documents, lines, number = [], [], 0
+
+    def close():
+        document = "".join(lines).strip()
+        if document:
+            documents.append(document)
+        del lines[:]
+
     try:
         with open(path, encoding="utf-8-sig", newline=None) as handle:       # no BOM, any line ending
-            text = handle.read()
-    except UnicodeDecodeError as exc:
-        raise ValueError("%s is not UTF-8 text (byte %d): convert it first" % (path, exc.start))
-    # A line holding only spaces or tabs is a blank line too.
-    documents = [block.strip() for block in re.split(r"\n[ \t\r\f\v]*\n", text) if block.strip()]
+            for line in handle:
+                number += 1
+                if marked:
+                    close() if line.strip() == END_OF_TEXT else lines.append(line)
+                elif lines and not line.strip(" \t\r\f\v\n"):
+                    # A blank line (one holding only spaces or tabs is blank too) ends a document.
+                    close() if lines[-1].endswith("\n") else lines.append(line)
+                else:
+                    lines.append(line)
+        close()
+    except UnicodeDecodeError:
+        raise ValueError("%s is not UTF-8 text (soon after line %d): convert it first" % (path, number))
     if len(documents) < MIN_DOCUMENTS:
-        raise ValueError("%s holds %d documents; at least %d are needed to split it into train, validation "
-                         "and test. Separate documents with blank lines." % (path, len(documents), MIN_DOCUMENTS))
+        raise ValueError(
+            "%s holds %d documents; at least %d are needed to split it into train, validation and test. %s"
+            % (path, len(documents), MIN_DOCUMENTS,
+               "It has lines holding only %s, so those separate its documents and blank lines do not." % END_OF_TEXT
+               if marked else "Separate documents with blank lines, or with lines holding only %s." % END_OF_TEXT))
     return documents
 
 

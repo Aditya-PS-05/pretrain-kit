@@ -3,6 +3,7 @@
 Both map text to a list of integer ids and back. Id 0..255 are bytes. The
 end-of-document id comes right after the last ordinary id.
 """
+import array
 import collections
 
 
@@ -107,9 +108,13 @@ def build(kind, train_documents, vocab_size=512):
 
 
 def encode_split(tokenizer, documents):
-    """One flat list of ids for a split: each document followed by the end-of-document id."""
-    ids = []
+    """The ids of a split in one flat array: each document followed by the end-of-document id.
+
+    A compact array (two bytes an id while the vocabulary allows), not a list:
+    a list of a gigabyte of text does not fit in memory.
+    """
+    ids = array.array("h" if tokenizer.vocab_size <= 32767 else "i")
     for document in documents:
-        ids += tokenizer.encode(document)
+        ids.extend(tokenizer.encode(document))
         ids.append(tokenizer.eod)
     return ids

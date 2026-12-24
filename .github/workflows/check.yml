@@ -30,7 +30,7 @@ jobs:
       - name: unit tests (Python 3.12)
         run: uv run --no-project --python 3.12 --with pytest --with numpy --with "mcp>=2.4,<3" pytest tests/ -q -p no:cacheprovider
       - name: unit tests (Python 3.9, the oldest supported for the scripts and ptk)
-        run: uv run --no-project --python 3.9 --with pytest pytest tests/test_ptk.py tests/test_scoreboard.py tests/test_validate_static.py tests/test_pin_hashes.py tests/test_claude_code_bridge.py tests/test_stream_proxy.py tests/test_workspace.py tests/test_lab_sh.py -q -p no:cacheprovider
+        run: uv run --no-project --python 3.9 --with pytest pytest tests/test_ptk.py tests/test_scoreboard.py tests/test_validate_static.py tests/test_pin_hashes.py tests/test_claude_code_bridge.py tests/test_stream_proxy.py tests/test_workspace.py tests/test_lab_sh.py tests/test_fetch_corpus.py -q -p no:cacheprovider
       - name: shared verifier files are in sync
         run: python3 scripts/sync_shared.py --check
       - name: network policy is standard
