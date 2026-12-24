@@ -1,8 +1,8 @@
 # The lab's first experiments, done by an open-weight agent
 
-Two experiments from 24 December 2026, both carried out unattended by NVIDIA's Nemotron 3.5 Super (120B, open weights) through OpenCode 2.6.7, in labs made by `scripts/lab.sh new`. The first had a precise brief. The second was an open question.
+Three experiments from 24 December 2026, all carried out unattended by NVIDIA's Nemotron 3.5 Super (120B, open weights) through OpenCode 2.6.7, in labs made by `scripts/lab.sh new`. The first had a precise brief. The second was an open question. The third, after the lab had been reviewed and fixed, asked for a method that needs new code.
 
-**Read the numbers as a record of that day, not as the lab's current baseline.** Both ran before a review of the lab (the last section), which changed the default learning rate, the metric to compare on and the budget check. The verdicts stand for the code they ran on.
+**Read the numbers of the first two as a record of that day, not as the lab's current baseline.** They ran before a review of the lab (section 3), which changed the default learning rate, the metric to compare on and the budget check. The verdicts stand for the code they ran on.
 
 ## 1. A precise brief: label smoothing
 
@@ -164,3 +164,52 @@ The same evening the lab's code was reviewed by five readers, each checked by a 
 - **Replication on changed code.** `ptk verify` did not notice edits made between a claim and its verification. In experiment 1 the agent made its edit before the claim and none after. `ptk` now records a fingerprint of the code with each claim.
 - **A repeated "no evidence" was reported as "replicated".** Not triggered here. Fixed.
 - **The agent's permissions were looser than documented.** OpenCode starts from "allow everything", so the first version of the lab's rules allowed web fetches, edits to the evaluation file and reads outside the lab through `cat`. Both experiments ran under those looser rules, in scratch folders; the logs show no such action. The rules were rewritten and tried live: see SECURITY.md.
+
+## 4. After the fixes: a method that needs new code
+
+A lab made from the fixed code, the same model, unattended, and a brief that ruled out retuning: propose three methods that need new code, say why each might help on this corpus, implement the most promising behind a flag, and test it.
+
+It took about ten minutes. It proposed rotary relative positions, RMSNorm in place of LayerNorm, and a curriculum over document length, and chose the first on the grounds that this corpus's structure is relative: agreement across a clause of any length, brackets that close in order. It implemented rotary positions in `lab/model.py` behind `--positions`, checked that the default still gives the baseline to the last digit, and ran the comparison under the new rules (bits per byte, equal bytes of training text, the same validation text).
+
+| | seeds | mean improvement in bits per byte | verdict |
+|---|---|---|---|
+| claim `c91aba855` | 0 to 4 | +0.068 (better on all five) | better |
+| verification | 5 to 9 | +0.057 (better on all five) | replicated, on unchanged code |
+
+The implementation was read afterwards: the rotation is applied to queries and keys per head, the causal mask is untouched, and the position table is dropped only when the flag is set. The agent noted, unprompted, that the candidate has fewer parameters (359,232 against 371,520), so the gain is not bought with compute.
+
+What it shows and does not: rotary positions beating learned absolute ones is a known result, so this is again a known answer reached properly, now on a tuned baseline and a fair budget. What is new is that the model produced plausible method ideas with reasons tied to the data, and carried one through, when the brief asked for that. Whether it can find something that is not already in the literature is untested.
+
+One rule got in its way once: `cat` with an absolute path to a file inside the lab was refused, because the rule that keeps readers inside the lab cannot tell which absolute paths are inside it. The agent carried on with a relative path, and `AGENTS.md` now says to use those.
+
+The agent's note, as it wrote it:
+
+### Experiment: rotary relative positions instead of learned absolute positions
+
+#### Idea
+Replace the learned absolute position table with RoPE (rotary positional embeddings, relative position information applied in the attention logits), behind `--positions {learned,rope}` (default `learned`, unchanged code path).
+
+#### Why it might help on this corpus
+The synthetic language tests structure that is relative, not absolute: subject–verb agreement across arbitrarily long "that" clauses, and brackets that must close in order. Learned absolute positions spend capacity on a position lookup table and tell the model nothing about "the subject is N tokens back"; RoPE encodes relative offsets directly, so at an equal budget of training text the model should pick up long-range dependencies faster and reach a lower val_bits_per_byte.
+
+#### What changed
+- `lab/model.py`: `ModelConfig.positions` (default `"learned"`); `Attention` applies RoPE over head dimensions when `positions == "rope"`; `LM` skips the position embedding when rope is on. Default path constructs the same modules in the same order and runs the same ops.
+- `lab/train.py`: new flag `--positions choices=(learned, rope) default=learned`, passed to `ModelConfig`.
+- Guarded files (`lab/evaluate.py`, `lab/data.py`, `lab/tokenizer.py`) untouched.
+
+#### Baseline
+`bin/py -m lab.train --seed 0 --threads 4` → `val_bits_per_byte = 0.825156` (bytes_seen 1,638,400, eval_set `33d67f420054`, 371,520 parameters). With the new code at the default flag the same run gives exactly `0.825156`, so the default keeps the baseline to the last digit.
+
+#### Command
+`bin/ptk compare --baseline "bin/py -m lab.train --seed {seed} --threads 4" --candidate "bin/py -m lab.train --seed {seed} --threads 4 --positions rope" --metric val_bits_per_byte --seeds 5 --budget-metric bytes_seen,eval_set --label "rope relative positions instead of learned absolute positions"`
+
+#### Result
+Claim c91aba855, 5 seeds (0–4): every seed improved, mean improvement +0.0676 bits/byte (95% CI +0.042 to +0.093), one-sided p = 0.03125 → verdict **better**. bytes_seen equal in every pair; eval_set identical (`33d67f420054`).
+
+#### Verification
+`bin/ptk verify c91aba855` on fresh seeds 5–9: every seed improved again, mean improvement +0.0573 bits/byte (95% CI +0.048 to +0.067), p = 0.03125 → **replicated: yes**.
+
+#### Conclusion
+**Yes — a model change lowers val_bits_per_byte at an equal budget of training text.** RoPE relative positions beat learned absolute positions on all 10 paired seeds, consistently (~0.06 bits/byte lower validation bits per byte), and the verdict replicated on fresh seeds. Stopping here per the rules (one replicated improvement); RMSNorm and the length curriculum were not tried.
+
+Candidate-side note: removing the position table drops parameters from 371,520 to 359,232, so the candidate uses slightly less compute per token at equal text — any win is not from a bigger compute budget.

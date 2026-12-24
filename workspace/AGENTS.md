@@ -78,4 +78,6 @@ These are what make a result worth believing. Follow them even when not asked.
 You may read and edit the lab's files (not the guarded ones, `bin/`, `.ptk/` or this file) and
 run `bin/py -m lab.<module>`, `bin/ptk compare|verify|report|ledger|guard check|guard list`,
 `ls`, `cat`, `head`, `tail`, `grep`, `wc` on the lab's files, and `git status|diff|log|add|commit`.
+Use paths relative to the lab's top folder (`cat lab/train.py`, not an absolute path): a reader given
+an absolute path is refused, because that is how files outside the lab are kept out of reach.
 Other commands may be refused. Do not try to get round a refusal: say what you needed and why.
