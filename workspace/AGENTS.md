@@ -94,7 +94,8 @@ You may read and edit the lab's files with your file tools, except the guarded t
 
 To read or search files, use your file tools: they have no limits inside the lab. The shell readers
 `ls`, `cat`, `head`, `tail`, `grep` and `wc` are allowed for the lab's files and for piping a tool's
-output (`... 2>&1 | tail -1`), with paths relative to the lab's top folder. They are refused when a
+output (`... 2>&1 | tail -1`), with paths relative to the lab's top folder: `ls lab`, never
+`ls /lab/lab` or any other full path, even when the lab's folder is `/lab`. They are refused when a
 path is absolute, starts with `~` or `..`, or is given to an option, and also, as a side effect, when
 a search pattern contains ` /` or ` ~`.
 

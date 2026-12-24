@@ -76,7 +76,7 @@ A side effect of the proxy, measured in December 2026 from a task container: a r
     - the file tools outside the lab, web fetch and web search;
     - edits, by the edit tools or by redirecting a command's output, to `lab/evaluate.py`, `lab/data.py`, `lab/tokenizer.py`, `.ptk/`, `bin/py`, `bin/ptk`, `.agents/`, `AGENTS.md`, `requirements.txt`, `opencode.jsonc` and `.git/`;
     - `git` with `--output`, `--no-index`, `-C`, `-c`, `--git-dir` or `--work-tree`; `git push`;
-    - `bin/ptk` with `--repin` anywhere in the command;
+    - any command with `--repin` in it;
     - `curl`, `wget`, `ssh`, `scp`, `nc`, `sudo`, `rm -rf`, `env`, `printenv`, and package installs (`pip`, `uv pip`, `uv add`, `npm install`, `brew`).
   - Every other shell command is a question in `open` and a refusal in `ask`. `LAB_AUTO=1` makes `ask` answer yes instead; it does nothing in `open`.
   - `tests/test_lab_sh.py` holds a table of about a hundred commands and what the rules decide for each, read the way OpenCode 2.6.7 was found to read them. A loophole found later belongs in that table.

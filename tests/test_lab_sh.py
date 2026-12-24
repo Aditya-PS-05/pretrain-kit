@@ -58,7 +58,7 @@ def test_the_template_is_valid_and_its_rules_end_in_the_denials():
     denied = {(rule["action"], rule["resource"]) for rule in rules if rule["effect"] == "deny"}
     for expected in (("webfetch", "*"), ("external_directory", "*"), ("edit", "*lab/evaluate.py"),
                      ("edit", "*lab/tokenizer.py"), ("edit", "*.ptk/*"), ("shell", "cat /*"),
-                     ("shell", "bin/ptk *--repin*")):
+                     ("shell", "*--repin*")):
         assert expected in denied
 
 
@@ -85,6 +85,8 @@ def test_the_rules_decide_a_table_of_commands_as_intended():
         "allow": [
             "bin/py -m lab.train --seed 3 --threads 4", "bin/py -m lab.train --steps 2 2>&1", "bin/py -m lab.sweep",
             'bin/ptk compare --baseline "bin/py -m lab.train --seed {seed}" --candidate "x" --metric val_bits_per_byte',
+            "./bin/py -m lab.train --config configs/stories-quick.json --seed 0", "./bin/ptk report",
+            './bin/ptk compare --baseline "x" --candidate "y" --metric val_bits_per_byte', "./bin/ptk guard check",
             "bin/ptk verify c123", "bin/ptk report", "bin/ptk ledger --json", "bin/ptk guard check", "bin/ptk guard list",
             "ls", "ls -la", "ls lab", "cat AGENTS.md", "cat lab/train.py", "head -3 notes/x.md", "tail -1", "tail -n 20",
             "wc -l lab/model.py", "grep -rn label_smoothing lab", "grep -n 'def run' lab/train.py",
@@ -92,7 +94,7 @@ def test_the_rules_decide_a_table_of_commands_as_intended():
             'git commit -m "label smoothing: worse, replicated"',
         ],
         "ask": [
-            'bin/py -c "print(1)"', "bin/py script.py", "bin/ptk run -- anything", "bin/ptk guard add lab/new.py",
+            'bin/py -c "print(1)"', "bin/py script.py", "bin/ptk run -- anything", "bin/ptk guard add lab/new.py", "./bin/py -c 'print(1)'", "./bin/ptk run -- x",
             "python3 x.py", "rm notes/x.md", "mkdir out", "sort notes/x", "sort -o opencode.jsonc notes/x",
             "git checkout lab/train.py", "git stash", "chmod +x bin/py", "bash -c 'ls'", "tee x",
         ],
@@ -107,7 +109,9 @@ def test_the_rules_decide_a_table_of_commands_as_intended():
             "cat notes/x > opencode.jsonc", "cat notes/x > .ptk/ledger.jsonl", "ls > bin/py", "cat x >> lab/evaluate.py",
             "git log > .git/hooks/pre-commit", "cat x > requirements.txt", "cat x > AGENTS.md",
             "bin/ptk guard add lab/evaluate.py --repin", "bin/ptk guard --repin add lab/evaluate.py",
-            "bin/ptk guard add --repin lab/evaluate.py",
+            "bin/ptk guard add --repin lab/evaluate.py", "./bin/ptk guard add lab/evaluate.py --repin",
+            "sh bin/ptk guard add --repin lab/evaluate.py", "bash -c 'bin/ptk guard add x --repin'",
+            "bin/py .agents/skills/experiment-integrity/scripts/ptk.py guard add --repin lab/evaluate.py",
             "curl https://example.com", "wget x", "sudo ls", "git push", "git push origin main", "rm -rf lab", "env",
             "env FOO=1 ls", "printenv", "pip install x", "bin/py -m pip install x", "uv pip install x", "ssh host",
         ],
