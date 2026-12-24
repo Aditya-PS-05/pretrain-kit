@@ -60,7 +60,7 @@ scripts/run_hosted.sh nvidia nvidia/nemotron-3.5-super-vl-120b-a12b            #
 scripts/run_hosted.sh nvidia nvidia/nemotron-3.5-super-vl-120b-a12b -i 'bpe-*' # only matching tasks
 ```
 
-The script knows `nvidia`, `openrouter` and `groq`, and takes any other endpoint as `custom` with `HOSTED_BASE_URL` and `HOSTED_API_KEY`. It uses terminus-2, runs two trials at a time, tells the harness the model's limits, and checks afterwards that the key is not in `jobs/`. NVIDIA's free developer key (from build.nvidia.com, no card) was enough for a full run in December 2026; which models answer on it changes from day to day.
+The script knows `nvidia`, `openrouter` and `groq`, and takes any other endpoint as `custom` with `HOSTED_BASE_URL` and `HOSTED_API_KEY`. It uses terminus-2, runs two trials at a time, tells the harness the model's limits, and checks afterwards that the key is not in `jobs/`. It calls the model through `scripts/stream_proxy.py`, which asks for a streamed answer on the harness's behalf: terminus-2 does not stream, and an endpoint that closes a silent request after a few minutes (NVIDIA's did after 340 seconds) otherwise cuts off every long answer of a reasoning model. NVIDIA's free developer key (from build.nvidia.com, no card) was enough for a full run in December 2026; which models answer on it changes from day to day.
 
 The same thing by hand, with another harness:
 

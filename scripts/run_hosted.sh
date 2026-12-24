@@ -18,13 +18,15 @@
 # Git ignores that file. The key is never printed, and after the run this
 # script checks that it did not end up in the results.
 #
-# The harness is terminus-2, which calls the model from this machine. Set
-# PTK_HARNESS to use another one; those run inside the task container.
+# The harness is terminus-2, which calls the model from this machine, through
+# scripts/stream_proxy.py so that long answers are not cut off (PTK_STREAM=0
+# turns that off). Set PTK_HARNESS to use another one; those run inside the
+# task container.
 # Results go to jobs/. Summarise them with: python3 scripts/scoreboard.py jobs/<job name>
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 fi
 
@@ -92,6 +94,40 @@ case "$HARNESS" in
     ;;
 esac
 
+# terminus-2 does not stream, and some endpoints close a request that has sent
+# nothing for a few minutes (NVIDIA: 340 seconds, December 2026), so a model that
+# thinks for longer can never answer. scripts/stream_proxy.py asks for a stream on
+# the harness's behalf. It also keeps the provider's key away from the harness,
+# which is given a key made up for this run. PTK_STREAM=0 calls the provider directly.
+PROXY_PID=""
+PROVIDER_KEY_NAME=$KEY_NAME
+stop_proxy() { [ -n "$PROXY_PID" ] && kill "$PROXY_PID" 2>/dev/null || true; }
+trap stop_proxy EXIT
+case "$HARNESS" in
+  terminus*)
+    if [ "${PTK_STREAM:-1}" != "0" ]; then
+      PROXY_LOG=$(mktemp)
+      PTK_PROXY_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
+      export PTK_PROXY_KEY
+      python3 scripts/stream_proxy.py --upstream "$BASE_URL" --key-env "$KEY_NAME" > "$PROXY_LOG" 2>&1 &
+      PROXY_PID=$!
+      for _ in $(seq 50); do
+        grep -q '^listening on ' "$PROXY_LOG" 2>/dev/null && break
+        kill -0 "$PROXY_PID" 2>/dev/null || break
+        sleep 0.1
+      done
+      PROXY_URL=$(sed -n 's/^listening on //p' "$PROXY_LOG" | head -1)
+      if [ -z "$PROXY_URL" ]; then
+        echo "the streaming proxy did not start:" >&2; cat "$PROXY_LOG" >&2; rm -f "$PROXY_LOG"; exit 1
+      fi
+      rm -f "$PROXY_LOG"
+      BASE_URL=$PROXY_URL/v1
+      KEY_NAME=PTK_PROXY_KEY
+      echo "streaming through $PROXY_URL" >&2
+    fi
+    ;;
+esac
+
 # A job name that says what ran, unless the caller gave one.
 NAMED=0
 for ARG in "$@"; do
@@ -120,7 +156,7 @@ ${AWAKE[@]+"${AWAKE[@]}"} uvx harbor@0.30.0 run \
 
 # The key must not be in anything this run wrote. Searching by the key's value
 # and printing only file names keeps it out of the terminal.
-LEAKS=$(grep -rlF -- "${!KEY_NAME}" jobs 2>/dev/null || true)
+LEAKS=$(grep -rlF -- "${!PROVIDER_KEY_NAME}" jobs 2>/dev/null || true)
 if [ -n "$LEAKS" ]; then
   echo "error: the API key appears in these result files. Delete them before sharing jobs/," >&2
   echo "  and replace the key:" >&2
