@@ -6,19 +6,25 @@ This is the first run of an open-weight model on the graders as tightened by the
 
 ## How to read the 23 of 28
 
-The table below is the run as it happened. Each failed trial was then read by one reviewer and the verdict checked by a second, and only two of the five failures are the model's:
+The table below is the run as it happened. It understates the model, for a reason found afterwards: **NVIDIA's endpoint closes a request that is not streamed after about 340 seconds, and terminus-2 does not stream.** An answer that needs more thinking than that never arrives. The harness sends the request again, up to three times, each from the start, and the trial's time runs out. The model's thinking time on one and the same request ranged from 7 seconds to more than 10 minutes, so which trials this hit is partly chance.
+
+How this was established: the request that never came back in the `bpe-fast` trial was replayed outside Harbor with streaming on. The first byte arrived in half a second, then 652 seconds of reasoning (121,000 characters), then a complete answer. The `tiled-attention` request, replayed without streaming, was closed by the far end after 340 seconds with no response. In the run itself, six trials have a "request time" over 340 seconds, two of them (345 s and 347 s) for answers of a few hundred tokens: one closed request, then a quick answer to the repeat.
+
+Each failed trial was read by one reviewer and the verdict checked by a second:
 
 | Task | Cause | What happened |
 |---|---|---|
 | bpe-special-tokens | the model | `decode` raises "merge cycle" for valid merge lists: both children of a merge are marked as being expanded, so a sibling is mistaken for an ancestor. 21 of 26 tests pass. |
 | resume-exact | the model | Six of the seven planted bugs fixed. `load_state_dict(..., assign=True)` was left, so the optimizer keeps updating tensors the model no longer uses. The trial then reached its 30-minute limit. |
-| dedup-near | **the task** | The instruction promises thresholds that are multiples of 1/64. One hidden test used 511/512. The submission relied on the promise and failed only that test (36 of 37). The test now uses 63/64, and the same submission scores 1.0 against it. |
-| bpe-fast | the endpoint | The agent's second request had not been answered when the 15-minute limit came. The starter file was graded unchanged. |
-| tiled-attention | the endpoint | The agent's first request had not been answered when the 30-minute limit came. No file was written. |
+| dedup-near | **the task** | The instruction promises thresholds that are multiples of 1/64. One hidden test used 511/512. The submission relied on the promise and failed only that test (36 of 37). The test now uses 63/64; the same submission scores 1.0 against it, and so does a fresh attempt. |
+| bpe-fast | the model's thinking time, against the closed requests | One short call, then a request that never came back. The starter file was graded unchanged. Repeated three more times with the same outcome, once through the streaming proxy, where nothing was cut off: the model thought for 554 seconds on its first step and had not finished its second at 15 minutes. So this one is the model's on this time limit, with or without streaming. |
+| tiled-attention | the closed requests | No request was answered in 30 minutes, twice. Streamed, the same request was answered after 461 seconds one time and 7 seconds another. |
 
-So this run says nothing about whether the model can do `bpe-fast` or `tiled-attention`, and its `dedup-near` answer was right under the instruction as written. Counting only what the run can show, the model failed 2 of the 25 tasks it got a fair attempt at.
+A first reading called the last two "requests the endpoint had not answered", as if at random. The replays show the mechanism, and that `bpe-fast` fails without it too.
 
-The endpoint was slow in other trials too, without changing their result. terminus-2 waits for each whole answer and sets no limit of its own. In 6 of the 28 trials one request took more than 300 seconds; the longest was 871 seconds, in a trial that passed. Typical speed was 60 to 75 tokens a second, so these were waits in a queue and not long answers. The median time per task (295 s, against 87 s for Haiku) is mostly this and should not be read as the model's speed.
+`scripts/stream_proxy.py` now streams on the harness's behalf, and `scripts/run_hosted.sh` uses it. The run to compare other models with is the one made through it: see `nvidia-nemotron-super-stream-terminus-2026-12.md` when it is here. This file is kept as the record of what a non-streaming harness measures on this endpoint.
+
+The median time per task (295 s, against 87 s for Haiku) includes the closed and repeated requests and should not be read as the model's speed.
 
 ## Scoreboard
 
