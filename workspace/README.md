@@ -46,7 +46,7 @@ checked by SHA-256, so that everyone who names a corpus has the same bytes:
 | Name | Size | What | Config |
 |---|---|---|---|
 | `tinyshakespeare` | 1 MB | Shakespeare's plays. A first look; a model memorises it | |
-| `tinystories-valid` | 19 MB | 22,000 short stories in simple English | `configs/stories-laptop.json` |
+| `tinystories-valid` | 19 MB | 22,000 short stories in simple English | `configs/stories-quick.json` (half a minute a run), `configs/stories-laptop.json` (two to three minutes, a larger model) |
 | `tinystories` | 1.9 GB | 2.1 million of the same | `configs/stories-gpu.json` |
 
 A config file is a JSON object of `lab.train` options. Options on the command

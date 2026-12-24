@@ -33,6 +33,9 @@ A run with the default settings takes about a quarter of a minute on a laptop CP
 These are what make a result worth believing. Follow them even when not asked.
 
 1. **Baseline first.** Before changing anything, run `bin/py -m lab.train` and note its `val_bits_per_byte`.
+   The baseline is the full run: the default settings, or a whole config file. A shortened run
+   (`--steps 20`) is for checking that code still works. Never compare at a shortened length:
+   a model that has barely trained tells you nothing about the method.
 2. **One change at a time, behind a setting.** Add a flag whose default keeps the old behaviour,
    so the baseline can still be run from the same code. Check it: the default must still give the
    baseline's number to the last digit.

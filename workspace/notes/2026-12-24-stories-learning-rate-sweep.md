@@ -1,4 +1,4 @@
-# The learning rate in configs/stories-laptop.json
+# The learning rates in configs/stories-laptop.json and stories-quick.json
 
 Why that config says `"lr": 0.008`. Recorded so that the real-text baseline's one tuned setting can be checked.
 
@@ -35,6 +35,25 @@ the length of the run matters:
 | 4e-3 | 2.596 | 2.539 | 2.577 | 2.571 |
 | 8e-3 | 2.426 | 2.470 | 2.410 | 2.435 |
 | 1.2e-2 | 3.262 | 3.100 | 2.706 | 3.023 |
+
+## The quick config
+
+`configs/stories-quick.json` is the lab's default model (371,520 parameters, context 128) on the
+same corpus for 800 steps, 3.3 MB of training text, about half a minute a run:
+
+    bin/py -m lab.train --threads 4 --data data/tinystories-valid.txt --steps 800 --warmup 80 --lr <LR> --seed <0|1|2>
+
+| learning rate | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| 5e-3 | 1.906 | 1.914 | 1.914 | 1.912 |
+| **1e-2** | 1.778 | 1.817 | 1.833 | 1.809 |
+| 1.5e-2 | 1.856 | 1.788 | 1.835 | 1.826 |
+| 2e-2 | 1.832 | 1.806 | 1.883 | 1.840 |
+
+5e-3 is clearly worse. From 1e-2 to 2e-2 the means differ by less than the seeds do (a spread of
+about 0.05 to 0.08 within each row), so this sweep cannot rank them; 1e-2 has the lowest mean and is
+the lab's default. Note the spread: on this config a difference between two methods of less than
+about 0.05 bits per byte will need more than five seeds to show.
 
 ## What this does not cover
 

@@ -1,0 +1,13 @@
+{
+  "_comment": "Real text, quick: the lab's default small model on 19 MB of TinyStories, about half a minute a run on a laptop CPU, so a full comparison takes minutes. Get the file first: scripts/lab.sh data <lab> tinystories-valid. The learning rate was swept (notes/2026-12-24-stories-learning-rate-sweep.md); nothing else was tuned. Use stories-laptop.json to check a win on a larger model.",
+  "data": "data/tinystories-valid.txt",
+  "steps": 800,
+  "batch_size": 32,
+  "lr": 0.01,
+  "warmup": 80,
+  "context": 128,
+  "d_model": 96,
+  "n_layer": 3,
+  "n_head": 4,
+  "eval_bytes": 1000000
+}

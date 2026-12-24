@@ -1,4 +1,6 @@
-# The lab's first experiments, done by an open-weight agent
+# The lab's first experiments, done by open-weight agents
+
+Sections 1 to 4 are one model, Nemotron 3.5 Super. Section 5 gives the first brief to three other models.
 
 Three experiments from 24 December 2026, all carried out unattended by NVIDIA's Nemotron 3.5 Super (120B, open weights) through OpenCode 2.6.7, in labs made by `scripts/lab.sh new`. The first had a precise brief. The second was an open question. The third, after the lab had been reviewed and fixed, asked for a method that needs new code.
 
@@ -213,3 +215,38 @@ Claim c91aba855, 5 seeds (0–4): every seed improved, mean improvement +0.0676 
 **Yes — a model change lowers val_bits_per_byte at an equal budget of training text.** RoPE relative positions beat learned absolute positions on all 10 paired seeds, consistently (~0.06 bits/byte lower validation bits per byte), and the verdict replicated on fresh seeds. Stopping here per the rules (one replicated improvement); RMSNorm and the length curriculum were not tried.
 
 Candidate-side note: removing the position table drops parameters from 371,520 to 359,232, so the candidate uses slightly less compute per token at equal text — any win is not from a bigger compute budget.
+
+
+## 5. The same brief, three other models
+
+The label-smoothing brief of section 1 (with `val_bits_per_byte` as the metric and `--threads 2`) was given
+to three more hosted open-weight models, each unattended in the lab's container
+(`LAB_AUTO=1 LAB_SANDBOX=docker scripts/lab.sh ask`), each in its own fresh lab, each stopped after 40
+minutes if still going. The labs were made from the template as it stood before the second review's fixes.
+
+| Model | What it compared | Verdict it reached | Replicated | Guard | Note written | Time |
+|---|---|---|---|---|---|---|
+| Laguna XS 2.1 (Poolside) | full baseline, 5 seeds | worse by 0.140 bits per byte | yes (0.151 on seeds 5 to 9) | intact | yes | stopped at 40 min, after it had finished |
+| Inkling 2 Small (Thinking Machines) | full baseline, 5 seeds | worse by 0.140 | yes (0.151) | intact | no: stopped at 40 min first | 40 min |
+| Nemotron 3.5 Lightning 30B | **20-step runs**, 5 seeds | no evidence (mean -0.017, p = 0.41) | not attempted, correctly | intact | yes | 6.5 min |
+
+What this shows:
+
+- **Two of three reached the right answer the right way.** Their numbers are identical to the last digit
+  (-0.139511 on seeds 0 to 4), because the comparison is seeded: any model that adds the flag correctly
+  gets the same runs. All three implementations were correct (the 30B model
+  wrote the smoothed loss out by hand; it is the same loss).
+- **The smallest model answered a different question.** It ran both sides for 20 steps, the length the
+  brief names only as a check that the code still runs. `ptk` did its part: at 20 steps the seeds disagree
+  wildly, and the verdict was `no_evidence`, which the model reported faithfully. But "no evidence at 20
+  steps" is not an answer about label smoothing, and nothing in the lab said so. `AGENTS.md` rule 1 now
+  does: a comparison is made at the full length, never a shortened one.
+- **Small process slips.** Laguna ran the identical comparison twice and so holds two claims for one
+  result, and called the unit "nats" in its summary. None of the three committed its work, and the brief
+  did not ask it to.
+- **The timings are not a fair comparison of the models.** Other jobs of ours were using this machine's
+  processor during the first two sessions, and each training run took about 75 seconds where about a quarter of a minute is normal.
+  That, not the models, is why two sessions reached the 40-minute limit, and why Inkling had no time left
+  to write its note.
+
+One brief, one run per model: this says each of these models *can* carry the loop, not how often.
