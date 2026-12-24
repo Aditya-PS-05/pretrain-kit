@@ -10,6 +10,7 @@ One file per run. Harbor runs can be compared with each other; the blind run can
 | Dec 2026 | Harbor | qwen3.5:9b, 16 GB laptop | terminus-2 | no | 4 of 25 | [qwen3.5-9b-terminus-2026-12.md](qwen3.5-9b-terminus-2026-12.md) |
 | 24 Dec 2026, tightened graders | Harbor | NVIDIA Nemotron 3.5 Super 120B, hosted, streamed | terminus-2 | no | 26 of 28 | [nvidia-nemotron-super-stream-terminus-2026-12.md](nvidia-nemotron-super-stream-terminus-2026-12.md) |
 | 24 Dec 2026, tightened graders | Harbor | the same, not streamed: a record of a harness fault, not a baseline | terminus-2 | no | 23 of 28 | [nvidia-nemotron-super-terminus-2026-12.md](nvidia-nemotron-super-terminus-2026-12.md) |
+| 24 Dec 2026, four tasks, two attempts | Harbor | NVIDIA Nemotron 3.5 Super 120B, hosted, streamed | terminus-2 | offered, never opened | 4 of 8 trials | [nvidia-nemotron-super-stream-pack-2026-12.md](nvidia-nemotron-super-stream-pack-2026-12.md) |
 | Dec 2026 | Blind, on the host | Claude Opus 5.5 (Claude Code agents) | none | no | 22 of the first 22 | [claude-blind-2026-12.md](claude-blind-2026-12.md) |
 
 The graders have been tightened since these runs. After them, a review with the tests in hand found submissions that scored 1.0 on most tasks while falling short of the instruction (SECURITY.md, finding 13), and each task's tests and instruction were extended. A run's file says which graders it used; a pass recorded here is a pass on the graders of that date. Only the Haiku run of 24 December was made on the tightened graders.
