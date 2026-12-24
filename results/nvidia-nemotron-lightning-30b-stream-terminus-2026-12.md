@@ -26,6 +26,21 @@ Requests went through the proxy, so none of these was closed by the endpoint: th
 
 So for this model on this endpoint the suite measures, above all, whether an answer arrives in 15 or 30 minutes. The median trial took 798 seconds of a 900-second limit. Whether the 30B model can do the nine tasks is not shown either way. A longer limit (`--agent-timeout-multiplier`), a faster endpoint, or a way to bound the model's reasoning would each change this number; `"reasoning_effort": "low"` made no measurable difference to the 120B model on this endpoint.
 
+## The same tasks with twice the time
+
+To see how far the time limit explains the failures, the six 15-minute tasks among the nine were run again that evening (18:11 to 19:14 IST) with `--agent-timeout-multiplier 2.0`, three at a time, otherwise the same.
+
+| Task | With 30 minutes |
+|---|---|
+| rope | pass (15 requests, the longest 898 seconds; still working when the time ran out) |
+| shard-loader | pass (10 requests, the longest 1,104 seconds; the same) |
+| eval-contamination | fail without a timeout: 54 of 55 tests, the report for empty groups is wrong |
+| bpe-fast | time limit again: one request answered, the next not finished after 30 minutes |
+| bpe-special-tokens | time limit again, the same way |
+| weight-port | time limit again, the same way; the starter file was graded |
+
+Two of six pass with more time, one gets to a nearly right answer, and three still spend the whole limit on one unanswered request. So the time limit is part of it, and doubling it does not rescue a model whose single answers can take over half an hour.
+
 ## Scoreboard
 
 | Model / harness | Pass rate | 95% interval | Tasks passed | Trials | Errors | Median time | Tokens in / out |
