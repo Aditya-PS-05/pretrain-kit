@@ -2,6 +2,9 @@
 
 Tools for doing LLM pretraining research with coding agents that run open-weight models.
 
+> [!WARNING]
+> pretrain-kit has not had an independent security audit. Its graders run the code an agent submits, so do not use it to grade untrusted or malicious code, or as the basis for a public leaderboard. See [SECURITY.md](SECURITY.md) for what was reviewed and what is still open.
+
 It has three parts:
 
 - **Tasks** (`tasks/`): small, checkable pieces of pretraining engineering, such as writing a tokenizer, fixing a KV cache, porting weights, or debugging a run that diverges. They run on a laptop CPU in Docker and are graded by hidden tests.
