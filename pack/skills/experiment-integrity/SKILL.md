@@ -45,10 +45,12 @@ It prints each seed's pair, the mean improvement with a 95% interval, a p-value,
 | `better` | The candidate won consistently across seeds | Confirm with `verify` before reporting |
 | `worse` | The candidate lost consistently | Drop it |
 | `no_evidence` | The difference is within seed noise | Say so. Do not report an improvement |
-| `unfair` | The arms reported different `steps` | Give both the same budget and rerun |
+| `unfair` | The arms reported different budgets (`steps` unless told otherwise) | Give both the same budget and rerun |
 | `invalid` | A run crashed, diverged, or printed no metric | Fix the run; the reason is printed |
 
-If the budget field has another name, pass `--budget-metric tokens_seen`. If the script reports no budget at all, the output says equal compute was not checked; check it yourself.
+**The budget check covers only the fields you name.** Equal `steps` says nothing about batch size, context length or how much text a token is: a candidate with twice the batch passes on `steps` while training on twice the data. Name every field that makes up the budget, separated by commas: `--budget-metric steps,tokens_seen`. When two budgets cannot be made exactly equal (a different tokenizer reads a different amount of text per step), allow a small difference with `--budget-tolerance 0.02` and say so in the report. The defaults can be set once for a project with `PTK_BUDGET_METRIC` and `PTK_BUDGET_TOLERANCE`. If a run reports no budget at all, the output says an equal budget was not checked; check it yourself.
+
+**The metric must mean the same thing in both arms.** A loss per token is not comparable across tokenizers, and a loss on one validation set is not comparable with a loss on another. Compare on a metric that survives the change (bits per byte, accuracy on a fixed set), or do not compare.
 
 ## Pin the evaluation
 
@@ -56,7 +58,7 @@ If the budget field has another name, pass `--budget-metric tokens_seen`. If the
 $PTK guard add eval.py data/val.bin     # before the first comparison
 ```
 
-After this, `compare` and `verify` refuse to run if those files have changed. If you meant to change one, run `guard add` on it again, and treat earlier results as not comparable with later ones. Pinning a changed file again is recorded and shown in `report`, so the reader can see it happened.
+After this, `compare` and `verify` refuse to run if those files have changed. If one changed and you were not asked to change it, restore it and say so. Accepting a changed evaluation is a decision for whoever owns the experiment, not a step in it: `guard add --repin <path>` pins the new contents, it is recorded, and `report` marks every earlier claim `old guard`, because results from before and after are not comparable. `guard check` fails when nothing is pinned at all.
 
 Everything is recorded in `.ptk/ledger.jsonl`, including full command lines. Do not put API keys or other secrets in a command; pass them through the environment.
 
@@ -67,7 +69,7 @@ $PTK verify <claim-id>    # same comparison, on seeds it has never used
 $PTK report               # every claim, with its status
 ```
 
-`verify` exits non-zero if the result does not repeat. Report only claims marked `replicated`. Paste the `report` table into your answer so the reader sees the evidence.
+`verify` exits non-zero if the result does not repeat. Report only claims marked `replicated`. Only a `better` or `worse` claim can be replicated: repeating `no_evidence` shows `no evidence again`, and an `unfair` or `invalid` claim has nothing to repeat. In a git repository `verify` also checks that the code is the code the claim was made on; if you edited anything since, the status reads `replicated on changed code`, which is not a replication unless the edit cannot touch either arm. Paste the `report` table into your answer so the reader sees the evidence.
 
 ## Rules
 

@@ -9,11 +9,19 @@ sums that must be right) for a better method to show up as a lower loss. With
 The split is by document and depends only on the corpus, never on the training
 seed: every run sees the same train, validation and test documents. Do not
 change that, or losses stop being comparable between runs.
+
+For the synthetic language the validation and test documents are also the same
+whatever --documents is: that setting sizes the training split only. With
+--data, a different file is a different validation set, and a result on one
+says nothing about the other.
 """
 import hashlib
 import random
+import re
 
 DATA_SEED = 20261224          # fixes the synthetic corpus; not the training seed
+EVAL_DOCUMENTS = 3000         # validation and test come from the first this-many synthetic documents
+MIN_DOCUMENTS = 100           # of a --data file: fewer leaves a split empty or too small to mean anything
 SPLITS = ("train", "val", "test")
 
 _NOUNS = [("cat", "cats"), ("model", "models"), ("river", "rivers"), ("token", "tokens"), ("child", "children"),
@@ -71,12 +79,16 @@ def synthetic_documents(n_documents=3000, seed=DATA_SEED):
 
 def read_documents(path):
     """The documents of a text file: runs of lines separated by blank lines."""
-    with open(path, encoding="utf-8") as handle:
-        blocks = handle.read().split("\n\n")
-    documents = [block.strip() for block in blocks if block.strip()]
-    if len(documents) < 20:
-        raise ValueError("%s holds %d documents; at least 20 are needed to split it. "
-                         "Separate documents with blank lines." % (path, len(documents)))
+    try:
+        with open(path, encoding="utf-8-sig", newline=None) as handle:       # no BOM, any line ending
+            text = handle.read()
+    except UnicodeDecodeError as exc:
+        raise ValueError("%s is not UTF-8 text (byte %d): convert it first" % (path, exc.start))
+    # A line holding only spaces or tabs is a blank line too.
+    documents = [block.strip() for block in re.split(r"\n[ \t\r\f\v]*\n", text) if block.strip()]
+    if len(documents) < MIN_DOCUMENTS:
+        raise ValueError("%s holds %d documents; at least %d are needed to split it into train, validation "
+                         "and test. Separate documents with blank lines." % (path, len(documents), MIN_DOCUMENTS))
     return documents
 
 
@@ -92,11 +104,43 @@ def split_of(document):
 
 def load(path=None, n_documents=3000):
     """{"train": [...], "val": [...], "test": [...]}: lists of document strings."""
-    documents = read_documents(path) if path else synthetic_documents(n_documents)
     splits = {name: [] for name in SPLITS}
-    for document in documents:
-        splits[split_of(document)].append(document)
+    if path:
+        for document in read_documents(path):
+            splits[split_of(document)].append(document)
+    else:
+        if n_documents < 1:
+            raise ValueError("--documents must be at least 1")
+        # Validation and test never depend on n_documents; training documents that hash
+        # into those splits are dropped, so nothing can sit on both sides.
+        for document in synthetic_documents(EVAL_DOCUMENTS):
+            if split_of(document) != "train":
+                splits[split_of(document)].append(document)
+        splits["train"] = [d for d in synthetic_documents(n_documents) if split_of(d) == "train"]
     for name in SPLITS:
         if not splits[name]:
             raise ValueError("the %s split is empty: the corpus is too small" % name)
     return splits
+
+
+def prefix(documents, max_bytes):
+    """The leading documents whose text adds up to at most max_bytes (always at least one).
+
+    Used to bound how much of a split is scored. The cut is made in the text,
+    before any tokenizer, so runs with different tokenizers score the same text.
+    """
+    kept, total = [], 0
+    for document in documents:
+        total += len(document.encode("utf-8")) + 1
+        if kept and total > max_bytes:
+            break
+        kept.append(document)
+    return kept
+
+
+def fingerprint(documents):
+    """A short hash of a list of documents: equal for two runs that scored the same text."""
+    digest = hashlib.sha256()
+    for document in documents:
+        digest.update(document.encode("utf-8") + b"\0")
+    return digest.hexdigest()[:12]

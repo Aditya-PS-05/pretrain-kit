@@ -198,7 +198,14 @@ def test_metrics_come_from_the_last_json_line(project):
         'print(\'{"val_loss": 9}\')\nprint("log line")\nprint(\'{"val_loss": 2, "flag": true, "name": "x"}\')\n'
     )
     record = ptk.run_once([sys.executable, "noisy.py"], seed=0)
-    assert record["metrics"] == {"val_loss": 2.0}
+    assert record["metrics"] == {"val_loss": 2.0, "name": "x"}       # numbers and short text; not booleans
+
+
+def test_a_metric_reported_as_text_is_invalid(project):
+    (project / "texty.py").write_text('print(\'{"val_loss": "low", "steps": 1}\')\n')
+    command = "%s texty.py {seed}" % shlex.quote(sys.executable)
+    claim = ptk.compare(command, command, "val_loss")
+    assert claim["verdict"] == "invalid" and "as text" in claim["reason"]
 
 
 def test_missing_program_is_reported(project):
@@ -354,3 +361,159 @@ def test_state_directory_can_be_moved(project, monkeypatch):
     ptk.run_once([sys.executable, "train.py", "--seed", "{seed}"], seed=0)
     assert (project / "elsewhere" / "ledger.jsonl").is_file()
     assert not (project / ".ptk").exists()
+
+
+# ------------------------------------------- budgets, repeats, changed code
+
+BUDGET_TRAIN = '''
+import json, random, sys
+seed, base, steps, seen = int(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), float(sys.argv[4])
+print(json.dumps({"val_loss": base + random.Random(seed).gauss(0, 0.01), "test_loss": base,
+                  "steps": steps, "bytes_seen": seen}))
+'''
+
+
+def budget_cmd(base, steps, seen):
+    return "%s budget.py {seed} %s %s %s" % (shlex.quote(sys.executable), base, steps, seen)
+
+
+def test_every_budget_field_named_is_checked(project):
+    (project / "budget.py").write_text(BUDGET_TRAIN)
+    # Equal steps, twice the data: fair by steps alone, unfair once the data is named too.
+    by_steps = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 100, 2000), "val_loss")
+    assert by_steps["verdict"] == "better"
+    assert any("Nothing else about the budget was checked" in note for note in by_steps["notes"])
+    both = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 100, 2000), "val_loss",
+                       budget_metric="steps, bytes_seen")
+    assert both["verdict"] == "unfair" and "bytes_seen" in both["reason"]
+
+
+def test_budget_tolerance(project):
+    (project / "budget.py").write_text(BUDGET_TRAIN)
+    exact = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 34, 1015), "val_loss", budget_metric="bytes_seen")
+    assert exact["verdict"] == "unfair"
+    near = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 34, 1015), "val_loss",
+                       budget_metric="bytes_seen", budget_tolerance=0.02)
+    assert near["verdict"] == "better" and near["budget_tolerance"] == 0.02
+    far = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 34, 1100), "val_loss",
+                      budget_metric="bytes_seen", budget_tolerance=0.02)
+    assert far["verdict"] == "unfair" and "2%" in far["reason"]
+    assert ptk.verify(near["id"])["replicated"]          # the claim's tolerance is used again
+    with pytest.raises(ptk.PtkError, match="tolerance"):
+        ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 100, 1000), "val_loss", budget_tolerance=1.5)
+
+
+def test_budget_defaults_come_from_the_environment(project, monkeypatch, capsys):
+    (project / "budget.py").write_text(BUDGET_TRAIN)
+    monkeypatch.setenv("PTK_BUDGET_METRIC", "bytes_seen")
+    monkeypatch.setenv("PTK_BUDGET_TOLERANCE", "0.02")
+    code = ptk.main(["compare", "--baseline", budget_cmd(1.0, 100, 1000), "--candidate", budget_cmd(0.8, 34, 1015),
+                     "--metric", "val_loss"])
+    assert code == 0 and "bytes_seen equal in every pair to within 2%" in capsys.readouterr().out
+    code = ptk.main(["compare", "--baseline", budget_cmd(1.0, 100, 1000), "--candidate", budget_cmd(0.8, 100, 2000),
+                     "--metric", "val_loss"])
+    assert "verdict: unfair" in capsys.readouterr().out
+
+
+def test_a_test_split_metric_is_flagged(project):
+    (project / "budget.py").write_text(BUDGET_TRAIN)
+    claim = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(1.0, 100, 1000), "test_loss")
+    assert any("test-split" in note for note in claim["notes"])
+
+
+def test_an_unfair_or_invalid_claim_cannot_be_verified(project):
+    unfair = ptk.compare(cmd("--base 1.0"), cmd("--base 0.5 --steps 200"), "val_loss")
+    invalid = ptk.compare(cmd(), cmd("--mode crash"), "val_loss")
+    for claim in (unfair, invalid):
+        with pytest.raises(ptk.PtkError, match="no result to repeat"):
+            ptk.verify(claim["id"])
+    assert "replicated" not in ptk.report().split("Only claims")[0]
+
+
+def test_repeating_no_evidence_is_not_a_replication(project, capsys):
+    claim = ptk.compare(cmd("--tag a"), cmd("--tag b"), "val_loss")
+    assert claim["verdict"] == "no_evidence"
+    assert ptk.main(["verify", claim["id"]]) == 0
+    out = capsys.readouterr().out
+    assert "same outcome again: yes" in out and "replicated:" not in out
+    table = ptk.report().split("Only claims")[0]
+    assert "no evidence again" in table and "replicated" not in table
+
+
+def test_guard_check_says_when_nothing_is_pinned(project, capsys):
+    assert ptk.main(["guard", "check"]) == 1
+    assert "NOTHING PINNED" in capsys.readouterr().out
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    assert any("no files are guarded" in note for note in claim["notes"])
+    (project / "eval.py").write_text("v1\n")
+    assert ptk.main(["guard", "add", "eval.py"]) == 0
+    assert ptk.main(["guard", "check"]) == 0
+
+
+def test_a_changed_guarded_file_is_pinned_again_only_on_request(project, capsys):
+    (project / "eval.py").write_text("v1\n")
+    (project / "other.py").write_text("x\n")
+    assert ptk.main(["guard", "add", "eval.py"]) == 0
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    (project / "eval.py").write_text("v2\n")
+    assert ptk.main(["guard", "add", "eval.py"]) == 2
+    assert "--repin" in capsys.readouterr().err
+    assert ptk.main(["guard", "add", "other.py"]) == 0          # a new file is not a re-pin
+    assert ptk.guard_changes() == {"eval.py": "modified"}
+    assert ptk.main(["guard", "add", "--repin", "eval.py"]) == 0
+    assert ptk.guard_changes() == {}
+    later = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    rows = {line.split("|")[1].strip(): line for line in ptk.report().splitlines() if line.startswith("| c")}
+    assert "old guard" in rows[claim["id"]] and "old guard" not in rows[later["id"]]
+
+
+def git(project, *args):
+    import subprocess
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost"] + list(args),
+                   cwd=str(project), check=True, capture_output=True)
+
+
+def test_verify_says_when_the_code_has_changed(project, capsys):
+    import shutil
+    if not shutil.which("git"):
+        pytest.skip("needs git")
+    git(project, "init", "-q")
+    git(project, "add", "train.py")
+    git(project, "commit", "-q", "-m", "start")
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    assert claim["tree"] and not any("changed while" in note for note in claim["notes"])
+    (project / "run_output.json").write_text("{}")              # what a run writes is not code
+    (project / ".ptk" / "scratch.py").write_text("x = 1\n")     # nor is ptk's own state
+    same = ptk.verify(claim["id"])
+    assert same["replicated"] and not same["code_changed"]
+    git(project, "commit", "-q", "--allow-empty", "-m", "a commit that changes no file")
+    assert not ptk.verify(claim["id"])["code_changed"]
+    (project / "helper.py").write_text("x = 1\n")               # a new Python file, not yet tracked
+    changed = ptk.verify(claim["id"])
+    assert changed["code_changed"] and any("different code" in note for note in changed["notes"])
+    assert "replicated on changed code" in ptk.report()
+    (project / "helper.py").unlink()
+    (project / "train.py").write_text(FAKE_TRAIN + "\n# edited\n")
+    assert ptk.verify(claim["id"])["code_changed"]
+    ptk.main(["verify", claim["id"]])
+    assert "on changed code" in capsys.readouterr().out
+
+
+def test_without_git_verify_says_the_code_was_not_checked(project, monkeypatch):
+    monkeypatch.setattr(ptk, "tree_fingerprint", lambda: None)
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    check = ptk.verify(claim["id"])
+    assert check["replicated"] and any("could not be checked" in note for note in check["notes"])
+
+
+def test_a_field_that_is_not_a_number_must_match_exactly(project):
+    (project / "tagged.py").write_text(
+        'import json, sys\nprint(json.dumps({"val_loss": float(sys.argv[2]) + 0.001 * int(sys.argv[1]), '
+        '"steps": 10, "eval_set": sys.argv[3]}))\n')
+    tagged = lambda loss, tag: "%s tagged.py {seed} %s %s" % (shlex.quote(sys.executable), loss, tag)
+    same = ptk.compare(tagged(1.0, "abc"), tagged(0.8, "abc"), "val_loss", budget_metric="steps,eval_set",
+                       budget_tolerance=0.5)
+    assert same["verdict"] == "better" and any("eval_set the same in every pair" in note for note in same["notes"])
+    other = ptk.compare(tagged(1.0, "abc"), tagged(0.8, "abd"), "val_loss", budget_metric="steps,eval_set",
+                        budget_tolerance=0.5)
+    assert other["verdict"] == "unfair" and "not comparable" in other["reason"] and "eval_set" in other["reason"]

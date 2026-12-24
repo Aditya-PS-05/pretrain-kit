@@ -1,9 +1,20 @@
 #!/bin/bash
 # ptk, the tool that records runs and makes comparisons between them honest.
 #   bin/ptk compare --baseline "bin/py -m lab.train --seed {seed}" \
-#                   --candidate "bin/py -m lab.train --seed {seed} --lr 1e-3" --metric val_loss
+#                   --candidate "bin/py -m lab.train --seed {seed} --lr 1e-3" --metric val_bits_per_byte
+#
+# In this lab a fair comparison is one where both sides read the same amount of
+# training text (bytes_seen, to within 2%: a tokenizer change cannot hit it exactly)
+# and were scored on the same validation text (eval_set).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
+export PTK_BUDGET_METRIC="${PTK_BUDGET_METRIC-bytes_seen,eval_set}"
+export PTK_BUDGET_TOLERANCE="${PTK_BUDGET_TOLERANCE-0.02}"
+if [ "${LAB_KEEP_ENV:-0}" != "1" ]; then
+  for NAME in $(env | sed -En 's/^([A-Za-z_][A-Za-z0-9_]*(API_KEY|_TOKEN|_SECRET))=.*/\1/p'); do
+    unset "$NAME"
+  done
+fi
 for PTK in "$HERE/.agents/skills/experiment-integrity/scripts/ptk.py" \
            "$HERE/../pack/skills/experiment-integrity/scripts/ptk.py"; do
   if [ -f "$PTK" ]; then

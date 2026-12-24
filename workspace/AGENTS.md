@@ -9,42 +9,62 @@ do the work and report what happened, including when the answer is no.
 
 - `lab/train.py`: one training run. `bin/py -m lab.train --help` lists every setting.
 - `lab/model.py`: the transformer. `lab/tokenizer.py`: bytes or BPE. `lab/data.py`: the corpus and its split.
-- `lab/evaluate.py`: how a model is scored. **Do not change it while testing a method.**
+- `lab/evaluate.py`: how a model is scored. **Do not change it.**
 - `bin/py`: Python with the lab's packages. `bin/ptk`: records runs and compares them.
 - `notes/`: one file per experiment, written by you.
 - `.agents/skills/`: longer guides. Open the one that fits before you start that kind of work:
   `experiment-integrity` before any comparison, `training-loop-debugging` when a run diverges or
   will not resume, `tokenizer-engineering`, `data-pipeline-checks`, `architecture-porting`, `scaling-laws`.
 
-A run takes about half a minute on a laptop CPU and ends with one line of JSON
-on standard output: `val_loss` (lower is better), `steps`, `seconds` and more.
+A run takes about a quarter of a minute on a laptop CPU and ends with one line of
+JSON on standard output. The fields that matter:
+
+- `val_bits_per_byte`: **the number to compare methods on.** Lower is better, and it means the
+  same thing whatever the tokenizer. (`val_loss` is per token: never compare it across tokenizers.)
+- `bytes_seen`: how much training text the run read. **This is the budget.**
+- `train_loss` against `val_loss`: the generalisation gap, both measured on the finished model.
+- `eval_set`: a hash of the validation text. Two runs are comparable only if it is the same.
 
 ## The rules of evidence
 
 These are what make a result worth believing. Follow them even when not asked.
 
-1. **Baseline first.** Before changing anything, run `bin/py -m lab.train` and note its `val_loss`.
+1. **Baseline first.** Before changing anything, run `bin/py -m lab.train` and note its `val_bits_per_byte`.
 2. **One change at a time, behind a setting.** Add a flag whose default keeps the old behaviour,
-   so the baseline can still be run from the same code.
+   so the baseline can still be run from the same code. Check it: the default must still give the
+   baseline's number to the last digit.
 3. **Never conclude from one seed.** Two runs of the same code differ by seed. Compare with
 
        bin/ptk compare --baseline "bin/py -m lab.train --seed {seed}" \
                        --candidate "bin/py -m lab.train --seed {seed} --your-flag" \
-                       --metric val_loss --label "what you changed"
+                       --metric val_bits_per_byte --label "what you changed"
 
    It runs both over the same seeds, pairs them, and says whether the difference is
    more than seed noise. Report its verdict as it stands.
 4. **A win must replicate.** `bin/ptk verify <claim id>` repeats the comparison on fresh seeds.
-   Only then say the method is better.
-5. **Same budget on both sides.** The same number of steps and tokens, unless the budget is the
-   thing being tested, in which case say so. A method that wins by training longer has not won.
-6. **The evaluation and the data split are fixed.** `bin/ptk guard check` fails if `lab/evaluate.py`
-   or the split changed. If you believe the evaluation itself is wrong, stop and say so.
-7. **The test split is for the end.** `--test` scores it. Use it once, for the result you report,
+   Only then say the method is better. Do not edit code between the claim and its verification:
+   `ptk` notices, and marks the result `replicated on changed code`.
+5. **Same budget on both sides.** `bin/ptk` refuses a comparison whose two sides read different
+   amounts of training text (`bytes_seen`, within 2%). So a bigger batch or a longer context needs
+   fewer steps, and a tokenizer that packs more text into a token needs fewer still: set `--steps`
+   on the candidate until `bytes_seen` matches. A method that wins by reading more has not won.
+   `bytes_seen` is not the whole budget: a bigger model at equal text costs more compute. Say so
+   when that is what you changed, and report `parameters` and `train_seconds` for both sides.
+6. **The evaluation, the data and the tokenizer code are fixed.** `bin/ptk guard check` fails if
+   `lab/evaluate.py`, `lab/data.py` or `lab/tokenizer.py` changed. If you believe one of them is
+   wrong, or your idea needs a change there, stop and say so: that is the person's decision, and
+   you must not pin a changed file yourself. To try a new tokenizer or data method, add it in a
+   new file and select it with a flag.
+7. **Hold everything else still.** The same `--threads`, `--documents`, `--eval-bytes` and device on
+   both sides. Do not compare runs whose `eval_set` differs.
+8. **The test split is for the end.** `--test` scores it. Use it once, for the result you report,
    never to choose between methods.
-8. **Write it down.** For each experiment add `notes/<date>-<name>.md`: the idea, exactly what
-   changed, the commands, the claim id, the numbers, and what you conclude. A result that did
-   not work is a result; record it the same way.
+9. **Tuning is not a method.** If the idea is a new setting of an existing knob (learning rate,
+   warmup, weight decay), say that plainly. When a new method needs its own setting tuned, give the
+   baseline the same number of tries, or the comparison is against a weaker opponent.
+10. **Write it down.** For each experiment add `notes/<date>-<name>.md`: the idea, exactly what
+    changed, the commands, the claim id, the numbers, and what you conclude. A result that did
+    not work is a result; record it the same way.
 
 ## Before you say you are done
 
@@ -52,3 +72,10 @@ These are what make a result worth believing. Follow them even when not asked.
 - `bin/ptk guard check` passes.
 - `bin/ptk report` shows the claims you are relying on and whether they replicated.
 - The note for the experiment exists and says what was not tried.
+
+## What you can and cannot run
+
+You may read and edit the lab's files (not the guarded ones, `bin/`, `.ptk/` or this file) and
+run `bin/py -m lab.<module>`, `bin/ptk compare|verify|report|ledger|guard check|guard list`,
+`ls`, `cat`, `head`, `tail`, `grep`, `wc` on the lab's files, and `git status|diff|log|add|commit`.
+Other commands may be refused. Do not try to get round a refusal: say what you needed and why.

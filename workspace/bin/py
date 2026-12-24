@@ -3,10 +3,22 @@
 #   bin/py -m lab.train --seed 0
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Training needs no credentials: keep the model provider's key (and any other *API_KEY,
+# *_TOKEN, *_SECRET) out of every run and its logs. LAB_KEEP_ENV=1 leaves them in.
+if [ "${LAB_KEEP_ENV:-0}" != "1" ]; then
+  for NAME in $(env | sed -En 's/^([A-Za-z_][A-Za-z0-9_]*(API_KEY|_TOKEN|_SECRET))=.*/\1/p'); do
+    unset "$NAME"
+  done
+fi
 if [ -n "${LAB_PYTHON:-}" ]; then
   exec "$LAB_PYTHON" "$@"
 fi
 if command -v uv >/dev/null 2>&1; then
   exec uv run -q --no-project --python "${LAB_PYTHON_VERSION:-3.12}" --with-requirements requirements.txt python "$@"
 fi
-exec python3 "$@"
+if python3 -c "import torch" >/dev/null 2>&1; then
+  exec python3 "$@"
+fi
+echo "bin/py: no Python with this lab's packages. Install uv (https://docs.astral.sh/uv/), or set" >&2
+echo "LAB_PYTHON to a Python that has the packages in requirements.txt installed." >&2
+exit 1

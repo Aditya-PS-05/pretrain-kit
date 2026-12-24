@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+# What runs print, kept out of history. The ledger and the guard are kept.
+.ptk/runs/

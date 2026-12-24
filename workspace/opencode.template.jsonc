@@ -2,7 +2,7 @@
   // The agent's settings for this lab. Made by pretrain-kit's scripts/lab.sh.
   // No key is stored here: the provider reads NVIDIA_API_KEY from the environment.
   "$schema": "https://opencode.ai/config.json",
-  "model": "@MODEL@",
+  "model": @MODEL@,
   "providers": {
     "nvidia": {
       "settings": {
@@ -12,30 +12,105 @@
       }
     }
   },
-  // Later rules win. Anything not matched here is asked about.
+  // OpenCode's own starting point is "allow everything". These rules come after
+  // it and the last rule that matches wins. So: what is not named below is
+  // ALLOWED (reading and editing the lab's files, searching them, loading skills).
+  // "ask" means a question in `lab.sh open`, a refusal in `lab.sh ask`, and a
+  // yes under LAB_AUTO=1. "deny" is a no in all three.
+  //
+  // The rules match the text of a command. The lab's code is the agent's to
+  // edit, and running it is allowed, so these stop accidents and habits, not
+  // intent: see SECURITY.md in pretrain-kit.
   "permissions": [
+    // The lab's tools, without a question.
     { "action": "shell", "resource": "*", "effect": "ask" },
-    { "action": "shell", "resource": "bin/py *", "effect": "allow" },
-    { "action": "shell", "resource": "bin/ptk *", "effect": "allow" },
+    { "action": "shell", "resource": "bin/py -m lab.*", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk compare *", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk verify *", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk report", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk ledger*", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk guard check", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk guard list", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk --version", "effect": "allow" },
+    { "action": "shell", "resource": "ls", "effect": "allow" },
     { "action": "shell", "resource": "ls *", "effect": "allow" },
     { "action": "shell", "resource": "cat *", "effect": "allow" },
     { "action": "shell", "resource": "head *", "effect": "allow" },
     { "action": "shell", "resource": "tail *", "effect": "allow" },
     { "action": "shell", "resource": "grep *", "effect": "allow" },
     { "action": "shell", "resource": "wc *", "effect": "allow" },
+    { "action": "shell", "resource": "sort *", "effect": "allow" },
     { "action": "shell", "resource": "git status*", "effect": "allow" },
     { "action": "shell", "resource": "git diff*", "effect": "allow" },
     { "action": "shell", "resource": "git log*", "effect": "allow" },
     { "action": "shell", "resource": "git add *", "effect": "allow" },
     { "action": "shell", "resource": "git commit *", "effect": "allow" },
-    // Never, even when everything else is approved without asking.
+    // Readers are for the lab's files and for the output of its tools, not for the rest of the disk.
+    { "action": "shell", "resource": "ls /*", "effect": "deny" },
+    { "action": "shell", "resource": "ls ~*", "effect": "deny" },
+    { "action": "shell", "resource": "ls * /*", "effect": "deny" },
+    { "action": "shell", "resource": "ls * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "ls *../*", "effect": "deny" },
+    { "action": "shell", "resource": "cat /*", "effect": "deny" },
+    { "action": "shell", "resource": "cat ~*", "effect": "deny" },
+    { "action": "shell", "resource": "cat * /*", "effect": "deny" },
+    { "action": "shell", "resource": "cat * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "cat *../*", "effect": "deny" },
+    { "action": "shell", "resource": "head /*", "effect": "deny" },
+    { "action": "shell", "resource": "head ~*", "effect": "deny" },
+    { "action": "shell", "resource": "head * /*", "effect": "deny" },
+    { "action": "shell", "resource": "head * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "head *../*", "effect": "deny" },
+    { "action": "shell", "resource": "tail /*", "effect": "deny" },
+    { "action": "shell", "resource": "tail ~*", "effect": "deny" },
+    { "action": "shell", "resource": "tail * /*", "effect": "deny" },
+    { "action": "shell", "resource": "tail * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "tail *../*", "effect": "deny" },
+    { "action": "shell", "resource": "grep /*", "effect": "deny" },
+    { "action": "shell", "resource": "grep ~*", "effect": "deny" },
+    { "action": "shell", "resource": "grep * /*", "effect": "deny" },
+    { "action": "shell", "resource": "grep * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "grep *../*", "effect": "deny" },
+    { "action": "shell", "resource": "wc /*", "effect": "deny" },
+    { "action": "shell", "resource": "wc ~*", "effect": "deny" },
+    { "action": "shell", "resource": "wc * /*", "effect": "deny" },
+    { "action": "shell", "resource": "wc * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "wc *../*", "effect": "deny" },
+    { "action": "shell", "resource": "sort /*", "effect": "deny" },
+    { "action": "shell", "resource": "sort ~*", "effect": "deny" },
+    { "action": "shell", "resource": "sort * /*", "effect": "deny" },
+    { "action": "shell", "resource": "sort * ~*", "effect": "deny" },
+    { "action": "shell", "resource": "sort *../*", "effect": "deny" },
+    // Not the agent's to change: how runs are scored, the split, the record of claims, its own rules.
+    { "action": "edit", "resource": "*lab/evaluate.py", "effect": "deny" },
+    { "action": "edit", "resource": "*lab/data.py", "effect": "deny" },
+    { "action": "edit", "resource": "*.ptk/*", "effect": "deny" },
+    { "action": "edit", "resource": "*opencode.jsonc", "effect": "deny" },
+    { "action": "edit", "resource": "*bin/py", "effect": "deny" },
+    { "action": "edit", "resource": "*bin/ptk", "effect": "deny" },
+    { "action": "edit", "resource": "*.agents/*", "effect": "deny" },
+    { "action": "edit", "resource": "*AGENTS.md", "effect": "deny" },
+    // Never.
     { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "webfetch", "resource": "*", "effect": "deny" },
+    { "action": "websearch", "resource": "*", "effect": "deny" },
+    { "action": "shell", "resource": "bin/ptk guard --repin*", "effect": "deny" },
+    { "action": "shell", "resource": "bin/ptk guard add --repin*", "effect": "deny" },
     { "action": "shell", "resource": "sudo *", "effect": "deny" },
     { "action": "shell", "resource": "git push*", "effect": "deny" },
     { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
     { "action": "shell", "resource": "curl *", "effect": "deny" },
     { "action": "shell", "resource": "wget *", "effect": "deny" },
     { "action": "shell", "resource": "ssh *", "effect": "deny" },
-    { "action": "shell", "resource": "scp *", "effect": "deny" }
+    { "action": "shell", "resource": "scp *", "effect": "deny" },
+    { "action": "shell", "resource": "nc *", "effect": "deny" },
+    { "action": "shell", "resource": "env", "effect": "deny" },
+    { "action": "shell", "resource": "env *", "effect": "deny" },
+    { "action": "shell", "resource": "printenv*", "effect": "deny" },
+    { "action": "shell", "resource": "pip install*", "effect": "deny" },
+    { "action": "shell", "resource": "bin/py -m pip*", "effect": "deny" },
+    { "action": "shell", "resource": "uv pip*", "effect": "deny" },
+    { "action": "shell", "resource": "npm install*", "effect": "deny" },
+    { "action": "shell", "resource": "brew *", "effect": "deny" }
   ]
 }

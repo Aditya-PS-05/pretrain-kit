@@ -6,8 +6,9 @@ Do not change it in the same piece of work as the method you are testing:
 The loss is the mean cross-entropy in nats per token, over every token of the
 split that has at least one token of context, in fixed windows that do not
 depend on any seed. Lower is better. It is comparable between runs only when
-they share the tokenizer: a different tokenizer changes what a token is. Use
-`bits_per_byte` to compare across tokenizers.
+they share the tokenizer: a different tokenizer changes what a token is.
+`bits_per_byte` is the same total divided by the size of the text, so it is
+comparable across tokenizers, and it is the number to compare methods on.
 """
 import math
 
@@ -16,18 +17,23 @@ import torch.nn.functional as F
 
 
 @torch.no_grad()
-def evaluate(model, ids, n_bytes, max_tokens=200_000):
+def evaluate(model, ids, n_bytes, max_tokens=None):
     """{"loss", "ppl", "bits_per_byte", "tokens"} for a model on a split's ids.
 
-    ids: 1-D LongTensor of the split. n_bytes: the UTF-8 length of the text the
-    scored ids came from. At most max_tokens tokens are scored, always the first
-    ones, so two runs score the same tokens.
+    ids: 1-D LongTensor of the text to score. n_bytes: the UTF-8 length of that
+    text. Every token after the first is scored. To score less, cut the text
+    before tokenizing it (lab.data.prefix), so that every tokenizer scores the
+    same text; max_tokens cuts by tokens instead and is only right when the
+    tokenizer is the same in everything being compared.
     """
+    if len(ids) < 2:
+        raise ValueError("nothing to score: the text is %d token(s) long" % len(ids))
     was_training = model.training
     model.eval()
     context = model.config.context
     whole = len(ids) - 1
-    ids = ids[: max_tokens + 1]
+    if max_tokens is not None:
+        ids = ids[: max_tokens + 1]
     total, count = 0.0, 0
     # Windows of context + 1 ids that overlap by one: each id but the first is a target exactly once.
     starts = range(0, len(ids) - 1, context)
@@ -42,6 +48,6 @@ def evaluate(model, ids, n_bytes, max_tokens=200_000):
     if was_training:
         model.train()
     loss = total / count
-    scored_share = count / max(1, whole)          # of the split's bytes, the share that was scored
+    scored_share = count / (whole + 1)            # of the text's bytes, the share that was scored
     return {"loss": loss, "ppl": math.exp(min(loss, 50.0)),
             "bits_per_byte": total / math.log(2) / max(1.0, n_bytes * scored_share), "tokens": count}

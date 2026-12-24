@@ -51,8 +51,11 @@ fi
 # Read the one key this run needs from .env, unless the environment already has it.
 # Reading only that line keeps whatever else .env holds out of this process.
 if [ -z "${!KEY_NAME:-}" ] && [ -f .env ]; then
-  VALUE=$(sed -n "s/^${KEY_NAME}=//p" .env | tail -1)
-  VALUE=${VALUE%\"}; VALUE=${VALUE#\"}
+  VALUE=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}${KEY_NAME}=//p" .env | tail -1 | tr -d '\r')
+  case "$VALUE" in
+    \"*\") VALUE=${VALUE#\"}; VALUE=${VALUE%\"} ;;
+    \'*\') VALUE=${VALUE#\'}; VALUE=${VALUE%\'} ;;
+  esac
   [ -n "$VALUE" ] && export "$KEY_NAME=$VALUE"
   unset VALUE
 fi
@@ -100,16 +103,39 @@ esac
 # the harness's behalf. It also keeps the provider's key away from the harness,
 # which is given a key made up for this run. PTK_STREAM=0 calls the provider directly.
 PROXY_PID=""
+PROXY_LOG=""
 PROVIDER_KEY_NAME=$KEY_NAME
-stop_proxy() { [ -n "$PROXY_PID" ] && kill "$PROXY_PID" 2>/dev/null || true; }
-trap stop_proxy EXIT
+PROVIDER_KEY_VALUE=${!KEY_NAME}
+STATUS=0
+
+# Runs however the script ends, Ctrl-C included: an interrupted run leaves result files too.
+finish() {
+  [ -n "$PROXY_PID" ] && kill "$PROXY_PID" 2>/dev/null || true
+  [ -n "$PROXY_LOG" ] && rm -f "$PROXY_LOG"
+  # The key must not be in anything this run wrote. Searching by the key's value
+  # and printing only file names keeps it out of the terminal.
+  local leaks
+  leaks=$(grep -rlF -- "$PROVIDER_KEY_VALUE" jobs 2>/dev/null || true)
+  if [ -n "$leaks" ]; then
+    echo "error: the API key appears in these result files. Delete them before sharing jobs/," >&2
+    echo "  and replace the key:" >&2
+    echo "$leaks" >&2
+    STATUS=1
+  fi
+  trap - EXIT
+  exit "$STATUS"
+}
+trap finish EXIT
+trap 'STATUS=130; exit 130' INT
+trap 'STATUS=143; exit 143' TERM
 case "$HARNESS" in
   terminus*)
     if [ "${PTK_STREAM:-1}" != "0" ]; then
       PROXY_LOG=$(mktemp)
       PTK_PROXY_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
       export PTK_PROXY_KEY
-      python3 scripts/stream_proxy.py --upstream "$BASE_URL" --key-env "$KEY_NAME" > "$PROXY_LOG" 2>&1 &
+      python3 scripts/stream_proxy.py --upstream "$BASE_URL" --key-env "$KEY_NAME" --exit-with-parent \
+        --idle-timeout "${PTK_IDLE_TIMEOUT:-600}" > "$PROXY_LOG" 2>&1 &
       PROXY_PID=$!
       for _ in $(seq 50); do
         grep -q '^listening on ' "$PROXY_LOG" 2>/dev/null && break
@@ -118,11 +144,12 @@ case "$HARNESS" in
       done
       PROXY_URL=$(sed -n 's/^listening on //p' "$PROXY_LOG" | head -1)
       if [ -z "$PROXY_URL" ]; then
-        echo "the streaming proxy did not start:" >&2; cat "$PROXY_LOG" >&2; rm -f "$PROXY_LOG"; exit 1
+        echo "the streaming proxy did not start:" >&2; cat "$PROXY_LOG" >&2; STATUS=1; exit 1
       fi
-      rm -f "$PROXY_LOG"
       BASE_URL=$PROXY_URL/v1
       KEY_NAME=PTK_PROXY_KEY
+      # The proxy has the provider's key; the harness and everything it starts do not need it.
+      export -n "$PROVIDER_KEY_NAME"
       echo "streaming through $PROXY_URL" >&2
     fi
     ;;
@@ -147,20 +174,10 @@ command -v caffeinate >/dev/null 2>&1 && AWAKE=(caffeinate -i)
 
 # Two trials at a time: free tiers limit requests per minute, and each trial
 # also runs a container on this machine. Later flags win, so -n 4 overrides.
-STATUS=0
 ${AWAKE[@]+"${AWAKE[@]}"} uvx harbor@0.30.0 run \
   -p tasks -a "$HARNESS" -m "openai/$MODEL" \
   --base-url "$BASE_URL" --api-key-name "$KEY_NAME" \
   -o jobs -n 2 -y \
   ${EXTRA[@]+"${EXTRA[@]}"} ${JOB_ARGS[@]+"${JOB_ARGS[@]}"} "$@" || STATUS=$?
 
-# The key must not be in anything this run wrote. Searching by the key's value
-# and printing only file names keeps it out of the terminal.
-LEAKS=$(grep -rlF -- "${!PROVIDER_KEY_NAME}" jobs 2>/dev/null || true)
-if [ -n "$LEAKS" ]; then
-  echo "error: the API key appears in these result files. Delete them before sharing jobs/," >&2
-  echo "  and replace the key:" >&2
-  echo "$LEAKS" >&2
-  exit 1
-fi
 exit "$STATUS"
