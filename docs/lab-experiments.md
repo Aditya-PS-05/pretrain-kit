@@ -1,6 +1,6 @@
 # The lab's first experiments, done by open-weight agents
 
-Sections 1 to 4 are one model, Nemotron 3.5 Super. Section 5 gives the first brief to three other models.
+Sections 1 to 4 are one model, Nemotron 3.5 Super. Section 5 gives the first brief to three other models. Section 6 is an open question on real text.
 
 Three experiments from 24 December 2026, all carried out unattended by NVIDIA's Nemotron 3.5 Super (120B, open weights) through OpenCode 2.6.7, in labs made by `scripts/lab.sh new`. The first had a precise brief. The second was an open question. The third, after the lab had been reviewed and fixed, asked for a method that needs new code.
 
@@ -250,3 +250,61 @@ What this shows:
   to write its note.
 
 One brief, one run per model: this says each of these models *can* carry the loop, not how often.
+
+
+## 6. An open question on real text
+
+Nemotron 3.5 Super again, in a fresh lab holding the 19 MB TinyStories corpus, unattended in the container
+with a limit of 100 minutes. The brief: starting from `configs/stories-quick.json`, find one change to the
+model or the training method that lowers `val_bits_per_byte` at the same `bytes_seen`; a method, not a tuned
+setting (no change of learning rate, steps, batch size or model size); name three candidates first; implement
+behind a flag whose default reproduces the baseline; compare on 5 seeds; verify; try a second candidate if the
+first fails; write a note.
+
+### What the agent did
+
+It named SwiGLU, rotary positions and label smoothing, implemented the first two behind `--swiglu` and
+`--rope`, checked that the defaults still gave the baseline's number, and ran two comparisons:
+
+| Candidate | Claim | Seeds 0 to 4, baseline then candidate | Verdict |
+|---|---|---|---|
+| SwiGLU at matched parameter count | `c796f161d` | 1.780/1.780, 1.806/3.164, 1.833/2.631, 1.796/2.919, 1.825/1.833 | worse by 0.657 |
+| Rotary positions | `ca99e9dd4` | 1.780/1.625, 1.806/1.635, 1.833/1.636, 1.796/1.643, 1.825/1.637 | better by 0.173 |
+
+It then started `bin/ptk verify ca99e9dd4` and **ran out of time waiting for it**. It wrote no note. The
+guard was intact throughout.
+
+### What we finished by hand
+
+Both in the same lab and container, so the platform matches the claims.
+
+- **The replication.** `bin/ptk verify ca99e9dd4` on seeds 5 to 9: better on every seed, mean +0.192 bits
+  per byte (95% interval +0.158 to +0.226). Verification `v2cf23528`: **replicated**.
+- **Why SwiGLU lost.** Three of its five seeds trained badly and two matched the baseline, which is what
+  instability looks like, not a worse method. Compared again with both sides at half the learning rate
+  (`--lr 0.005`, claim `c85d4d7e0`), SwiGLU was better on all five seeds by a mean of 0.030 (interval +0.001
+  to +0.060); that claim is not verified. Both sides at 5e-3 are about 0.1 worse than the baseline at its
+  own learning rate. So: SwiGLU as written is less stable at the baseline's learning rate and does not beat
+  the tuned baseline. "SwiGLU is worse" would have been the wrong note to write.
+
+### What this shows
+
+- **The loop works on real text, and found nothing new.** Rotary positions is the method the same model
+  found on the synthetic corpus in section 4. The gain is about three times larger here. It is a textbook
+  result, reached properly: three candidates named, a flag with an exact default, equal budgets, a
+  replication. It is not a discovery.
+- **The rotary result is not checked against rule 9.** Nobody swept the learning rate for the rotary
+  model; its seeds agree closely (1.625 to 1.643), so it is not riding an instability, but a baseline
+  retuned for it was not run.
+- **An agent should question a loss as well as a win.** The SwiGLU numbers had the signature of a diverging
+  run in them and the agent moved on to its next candidate without looking. The rules ask for a
+  replication of a win; nothing asks what a loss with two unharmed seeds means.
+- **Waiting cost the session.** A comparison takes about 17 minutes in the container and the agent's shell
+  gives up on a command after 10. With no way to block, the agent re-read a file more than 1,100 times
+  until the limit. `ptk wait` (0.3.0) is the fix: one call that returns when the comparison ends. It has
+  not yet been tried with an agent.
+- **Six refused commands at the start**, all from full `/lab/...` paths; the agent switched to relative
+  paths by itself. It also wrote `./bin/ptk`, a form the `--repin` denial did not then cover; that hole is
+  closed.
+
+One session of one model.

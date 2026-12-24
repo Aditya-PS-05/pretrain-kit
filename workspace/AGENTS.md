@@ -47,6 +47,9 @@ These are what make a result worth believing. Follow them even when not asked.
 
    It runs both over the same seeds, pairs them, and says whether the difference is
    more than seed noise. Report its verdict as it stands.
+   **Look at the seeds of a loss too.** If the candidate matches the baseline on some seeds and is far
+   worse on others, it is unstable at these settings, not shown to be worse: say that, and say what
+   you did not check.
 4. **A win must replicate.** `bin/ptk verify <claim id>` repeats the comparison on fresh seeds.
    Only then say the method is better. Do not edit code between the claim and its verification:
    `ptk` notices, and marks the result `replicated on changed code`. Writing the note in between
