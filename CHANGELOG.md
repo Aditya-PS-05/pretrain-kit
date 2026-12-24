@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A container for the lab's agent.** `scripts/lab.sh build` makes an image with the agent, git, and the hash-pinned Python and torch of the judge's base image; `LAB_SANDBOX=docker` then runs `open` and `ask` in it. The container holds the lab's folder and nothing else of the machine: read-only root, no capabilities, your own user id, capped memory and processes, and only the model's key. The network stays open, because the model is reached over it. Unattended runs without it now print a warning.
 - **Review of the lab, and 43 fixes.** Five readers reviewed the lab, the launcher, the proxy and `ptk`, each checked by a second who tried to refute the findings; 43 were confirmed. What changed:
   - **`ptk` 0.2.0.**
     - The budget check takes several fields (`--budget-metric steps,tokens_seen`) and a tolerance (`--budget-tolerance`), with project defaults from `PTK_BUDGET_METRIC` and `PTK_BUDGET_TOLERANCE`. Its note now says that nothing else about the budget was checked: equal `steps` used to print "budget: steps equal" for a candidate with twice the batch.

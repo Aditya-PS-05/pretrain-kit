@@ -21,13 +21,16 @@ scripts/lab.sh setup                 # installs OpenCode, pinned, under ~/.cache
 scripts/lab.sh new ~/my-lab          # the code, the skills, ptk, and the agent's settings
 scripts/lab.sh open ~/my-lab         # talk to the agent
 scripts/lab.sh ask ~/my-lab "Does a constant learning rate do as well as cosine here? Follow AGENTS.md."
+
+scripts/lab.sh build                 # once: a container image with the agent, Python and torch (about 2 GB)
+LAB_SANDBOX=docker LAB_AUTO=1 scripts/lab.sh ask ~/my-lab "..."      # unattended, confined to the lab's folder
 ```
 
 The agent is [OpenCode](https://opencode.ai) (MIT). `new` writes the model into the lab's `opencode.jsonc`: NVIDIA's hosted Nemotron 3.5 Super (120B, open weights), or whatever `LAB_MODEL` names when the lab is made. After that the lab's file decides. Put the key in `.env` as `NVIDIA_API_KEY=...`; a free developer account at build.nvidia.com gives one. Needs Node.js 22 or later for the install, `uv`, and no GPU: a training run in the lab takes about a quarter of a minute on a laptop CPU.
 
 The lab's `AGENTS.md` holds the rules the agent works by: baseline first, one change at a time behind a setting, never a conclusion from one seed, equal budgets, a fixed evaluation, tuning is not a method, and a note for every experiment, including the ones that did not work. `ptk` enforces what can be enforced: paired runs over several seeds, both sides reading the same amount of training text, a replication on fresh seeds and unchanged code before a win counts, and a check that the evaluation, the data split and the tokenizer were not touched. See `workspace/README.md`, and `docs/lab-first-experiment.md` for the first experiments an open-weight agent carried out in a lab, one from a precise brief and one from an open question.
 
-The agent runs as you, on your machine, with no sandbox. The lab's rules let it read and edit the lab's files and run the lab's training and comparison commands; they refuse reads outside the lab, network commands, package installs and edits to the evaluation, the ledger and its own rules; anything else is a question in `open` and a refusal in `ask`. `LAB_AUTO=1` turns those questions into yes. The agent can edit code that it is then allowed to run, so the rules stop accidents and habits, not intent. See SECURITY.md before using `LAB_AUTO=1` on a machine you care about.
+The agent runs as you, on your machine, with no sandbox. The lab's rules let it read and edit the lab's files and run the lab's training and comparison commands; they refuse reads outside the lab, network commands, package installs and edits to the evaluation, the ledger and its own rules; anything else is a question in `open` and a refusal in `ask`. `LAB_AUTO=1` turns those questions into yes. The agent can edit code that it is then allowed to run, so the rules stop accidents and habits, not intent. What contains it is `LAB_SANDBOX=docker`: the agent then runs in a container that holds the lab's folder and nothing else of your machine, with no credentials but the model's key. Use the two together. The container still has the network, because the model is reached over it. See SECURITY.md.
 
 ## Requirements
 

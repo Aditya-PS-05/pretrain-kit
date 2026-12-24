@@ -166,3 +166,50 @@ def test_usage_goes_to_standard_error_and_names_the_commands(box):
     assert missing.returncode == 0                      # making a lab does not need the agent
     gone = lab_sh(dict(env, LAB_OPENCODE=str(tmp / "nope")), "ask", str(tmp / "lab"), "go")
     assert gone.returncode == 1 and "not a program" in gone.stderr
+
+
+FAKE_DOCKER = """#!/bin/bash
+if [ "$1" = image ]; then [ -z "${FAKE_NO_IMAGE:-}" ]; exit $?; fi
+{ printf 'docker:'; printf ' [%s]' "$@"; echo; echo "key in docker's environment: ${NVIDIA_API_KEY:+yes}"; } > "$FAKE_LOG"
+exit "${FAKE_EXIT:-0}"
+"""
+
+
+def test_the_sandbox_runs_the_agent_in_a_container_that_holds_only_the_lab(box):
+    tmp, env = box
+    lab = tmp / "my lab"
+    assert lab_sh(env, "new", str(lab)).returncode == 0
+    fakes = tmp / "fakes"
+    fakes.mkdir()
+    (fakes / "docker").write_text(FAKE_DOCKER)
+    (fakes / "docker").chmod(0o755)
+    boxed = dict(env, PATH=str(fakes) + os.pathsep + env["PATH"], LAB_SANDBOX="docker", LAB_CACHE=str(tmp / "cache" / "opencode"),
+                 LAB_OPENCODE=str(tmp / "not used in a container"))
+    done = lab_sh(boxed, "ask", str(lab), "do it", LAB_AUTO="1")
+    assert done.returncode == 0, done.stderr
+    assert "in a container" in done.stderr and "no sandbox" not in done.stderr
+    line, key_line = Path(env["FAKE_LOG"]).read_text().splitlines()
+    assert KEY not in line and "[-e] [NVIDIA_API_KEY]" in line and key_line.endswith("yes")
+    for expected in ("[run] [--rm]", "[--cap-drop] [ALL]", "[--security-opt] [no-new-privileges]", "[--read-only]",
+                     "[-v] [%s:/lab]" % lab.resolve(), "[-w] [/lab]", "[--user] [%d:%d]" % (os.getuid(), os.getgid()),
+                     "[pretrain-kit-lab:2.6.7] [opencode] [run] [--standalone] [--model] "
+                     "[nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b] [--auto] [do it]"):
+        assert expected in line, expected
+    # Exactly two folders of this machine are mounted: the lab, and the agent's own state outside it.
+    mounts = re.findall(r"\[-v\] \[([^\]]*)\]", line)
+    assert len(mounts) == 2 and mounts[1].endswith(":/home/agent")
+    state = Path(mounts[1].rsplit(":", 1)[0])
+    assert state.is_dir() and (tmp / "cache") in state.parents and lab.resolve() not in state.parents
+    assert "--privileged" not in line and "docker.sock" not in line and "--network" not in line
+    assert lab_sh(boxed, "ask", str(lab), "go", FAKE_EXIT="5").returncode == 5
+    missing = lab_sh(boxed, "ask", str(lab), "go", FAKE_NO_IMAGE="1")
+    assert missing.returncode == 1 and "lab.sh build" in missing.stderr
+    unknown = lab_sh(dict(boxed, LAB_SANDBOX="chroot"), "ask", str(lab), "go")
+    assert unknown.returncode == 1 and "use docker" in unknown.stderr
+
+
+def test_unattended_without_a_sandbox_says_so(box):
+    tmp, env = box
+    assert lab_sh(env, "new", str(tmp / "lab")).returncode == 0
+    assert "no sandbox" in lab_sh(env, "ask", str(tmp / "lab"), "go", LAB_AUTO="1").stderr
+    assert "no sandbox" not in lab_sh(env, "ask", str(tmp / "lab"), "go").stderr

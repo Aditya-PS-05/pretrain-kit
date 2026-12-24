@@ -7,6 +7,13 @@
 #   scripts/lab.sh open ~/my-lab          talk to the agent in the lab
 #   scripts/lab.sh ask ~/my-lab "..."     give it one piece of work and wait for the answer
 #   scripts/lab.sh ask ~/my-lab --continue "..."     the same, carrying on its last session
+#   scripts/lab.sh build                  build the container image for LAB_SANDBOX=docker
+#
+# LAB_SANDBOX=docker runs `open` and `ask` in a container that holds the lab's
+# folder and nothing else of this machine: not your home folder, not your other
+# projects, no credentials but the model's key. Use it whenever LAB_AUTO=1 is set.
+# The container can still reach the network (the model is out there), so what
+# is in the lab, and the key, can still be sent anywhere by an agent told to.
 #
 # The model. `new` writes it into the lab's opencode.jsonc: NVIDIA's hosted
 # Nemotron 3.5 Super, or LAB_MODEL (provider/model, as OpenCode writes it). After
@@ -21,7 +28,7 @@
 # LAB_AUTO=1, which lets `ask` run every command the rules do not deny. The agent
 # runs as you, on this machine, with no sandbox, and it can edit code that it is
 # then allowed to run: the rules stop accidents, not intent. Read SECURITY.md
-# before LAB_AUTO=1 on a machine you care about.
+# before LAB_AUTO=1 without LAB_SANDBOX=docker on a machine you care about.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,6 +44,33 @@ absolute() {        # a path as given on the command line, made absolute from wh
 }
 
 CACHE="$(absolute "${LAB_CACHE:-$HOME/.cache/pretrain-kit/opencode}")"
+IMAGE="${LAB_IMAGE:-pretrain-kit-lab:$OPENCODE_VERSION}"
+SANDBOX="${LAB_SANDBOX:-none}"
+case "$SANDBOX" in none|docker) ;; *) die "LAB_SANDBOX is '$SANDBOX': use docker, or leave it unset" ;; esac
+
+# Start the agent, here or in a container. Arguments are OpenCode's own.
+run_agent() {
+  if [ "$SANDBOX" = none ]; then
+    (cd "$LAB" && exec "$OPENCODE" "$@")
+    return
+  fi
+  command -v docker >/dev/null 2>&1 || die "LAB_SANDBOX=docker needs Docker"
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || die "the image $IMAGE is not built. Run: scripts/lab.sh build"
+  # The agent's own sessions and settings, kept per lab so that --continue works. Not in the lab,
+  # so that nothing of the agent's state is committed or read back as part of the project.
+  local state terminal=()
+  state="$(dirname "$CACHE")/sandbox/$(printf '%s' "$LAB" | cksum | tr -d ' \t')"
+  mkdir -p "$state"
+  if [ -t 0 ] && [ -t 1 ]; then terminal=(-it); fi
+  # Only the name of the key is on the command line; docker takes its value from the environment.
+  docker run --rm ${terminal[@]+"${terminal[@]}"} \
+    --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+    --pids-limit "${LAB_PIDS:-1024}" --memory "${LAB_MEMORY:-6g}" \
+    --read-only --tmpfs /tmp:exec,mode=1777 \
+    -v "$LAB":/lab -v "$state":/home/agent -w /lab \
+    -e NVIDIA_API_KEY -e TERM="${TERM:-xterm-256color}" \
+    "$IMAGE" opencode "$@"
+}
 
 find_opencode() {
   if [ -n "${LAB_OPENCODE:-}" ]; then
@@ -116,6 +150,14 @@ case "$COMMAND" in
     "$(find_opencode)" --version
     ;;
 
+  build)
+    command -v docker >/dev/null 2>&1 || die "building the image needs Docker"
+    # Python, torch and numpy, pinned by hash; then git and the agent on top.
+    docker build -q -t pretrain-kit-base-torch:warm - < "$ROOT/shared/base-torch.Dockerfile" >/dev/null
+    docker build -q -t "$IMAGE" --build-arg OPENCODE_VERSION="$OPENCODE_VERSION" - < "$ROOT/shared/lab.Dockerfile" >/dev/null
+    echo "built $IMAGE: $(docker run --rm "$IMAGE" opencode --version)"
+    ;;
+
   new)
     [ $# -ge 1 ] || usage
     TARGET="$(absolute "$1")"
@@ -175,11 +217,11 @@ PY
       echo "lab.sh: LAB_MODEL is ignored here. This lab's opencode.jsonc names $MODEL; edit it to change the model." >&2
     fi
     load_key "$MODEL"
-    OPENCODE="$(find_opencode)"
-    echo "lab.sh: $MODEL in $LAB" >&2
-    cd "$LAB"
+    OPENCODE=opencode
+    [ "$SANDBOX" = none ] && OPENCODE="$(find_opencode)"
+    echo "lab.sh: $MODEL in $LAB$([ "$SANDBOX" = none ] || echo ", in a container")" >&2
     status=0
-    "$OPENCODE" --standalone || status=$?
+    run_agent --standalone || status=$?
     check_no_key || status=1
     exit "$status"
     ;;
@@ -194,13 +236,16 @@ PY
       echo "lab.sh: LAB_MODEL is ignored here. This lab's opencode.jsonc names $MODEL; edit it to change the model." >&2
     fi
     load_key "$MODEL"
-    OPENCODE="$(find_opencode)"
+    OPENCODE=opencode
+    [ "$SANDBOX" = none ] && OPENCODE="$(find_opencode)"
     AUTO=()
     [ "${LAB_AUTO:-0}" = "1" ] && AUTO=(--auto)
-    echo "lab.sh: $MODEL in $LAB${AUTO[0]+, every command not denied is approved}" >&2
-    cd "$LAB"
+    echo "lab.sh: $MODEL in $LAB$([ "$SANDBOX" = none ] || echo ", in a container")${AUTO[0]+, every command not denied is approved}" >&2
+    if [ "$SANDBOX" = none ] && [ "${LAB_AUTO:-0}" = "1" ]; then
+      echo "lab.sh: LAB_AUTO=1 with no sandbox: the agent runs unwatched as you, on this machine. LAB_SANDBOX=docker confines it to the lab." >&2
+    fi
     status=0
-    "$OPENCODE" run --standalone --model "$MODEL" ${AUTO[@]+"${AUTO[@]}"} "$@" || status=$?
+    run_agent run --standalone --model "$MODEL" ${AUTO[@]+"${AUTO[@]}"} "$@" || status=$?
     check_no_key || status=1
     exit "$status"
     ;;
