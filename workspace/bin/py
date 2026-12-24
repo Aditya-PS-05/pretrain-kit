@@ -1,0 +1,12 @@
+#!/bin/bash
+# Python with this lab's packages (requirements.txt), from the lab's top folder.
+#   bin/py -m lab.train --seed 0
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [ -n "${LAB_PYTHON:-}" ]; then
+  exec "$LAB_PYTHON" "$@"
+fi
+if command -v uv >/dev/null 2>&1; then
+  exec uv run -q --no-project --python "${LAB_PYTHON_VERSION:-3.12}" --with-requirements requirements.txt python "$@"
+fi
+exec python3 "$@"

@@ -5,13 +5,29 @@ Tools for doing LLM pretraining research with coding agents that run open-weight
 > [!WARNING]
 > pretrain-kit has not had an independent security audit. Its graders run the code an agent submits, so do not use it to grade untrusted or malicious code, or as the basis for a public leaderboard. See [SECURITY.md](SECURITY.md) for what was reviewed and what is still open.
 
-It has three parts:
+It has four parts:
 
-- **Tasks** (`tasks/`): small, checkable pieces of pretraining engineering, such as writing a tokenizer, fixing a KV cache, porting weights, or debugging a run that diverges. They run on a laptop CPU in Docker and are graded by hidden tests.
+- **Lab** (`workspace/`, `scripts/lab.sh`): a small pretraining codebase with an open-source coding agent in it, running on an open-weight model. This is where research is done: try a change to the model, the data or the training, and find out honestly whether it helps.
+- **Tasks** (`tasks/`): small, checkable pieces of pretraining engineering, such as writing a tokenizer, fixing a KV cache, porting weights, or debugging a run that diverges. They run on a laptop CPU in Docker and are graded by hidden tests. They are how a model and harness are judged fit for the lab.
 - **Pack** (`pack/`): skills an agent can load, and `ptk`, a tool that makes comparisons between training runs honest.
 - **Scoreboard** (`scripts/scoreboard.py`): turns results into a table of which model and harness can do which work.
 
 Tasks use the [Harbor](https://github.com/harbor-framework/harbor) format, so any harness Harbor supports (OpenCode, Pi, Codex, Qwen Code, Goose, mini-swe-agent, and about 45 more) can attempt them against any OpenAI-compatible endpoint.
+
+## Start a lab
+
+```bash
+scripts/lab.sh setup                 # installs OpenCode, pinned, under ~/.cache/pretrain-kit
+scripts/lab.sh new ~/my-lab          # the code, the skills, ptk, and the agent's settings
+scripts/lab.sh open ~/my-lab         # talk to the agent
+scripts/lab.sh ask ~/my-lab "Does a constant learning rate do as well as cosine here? Follow AGENTS.md."
+```
+
+The agent is [OpenCode](https://opencode.ai) (MIT). The model is NVIDIA's hosted Nemotron 3.5 Super (120B, open weights) unless `LAB_MODEL` names another; put the key in `.env` as `NVIDIA_API_KEY=...`, which a free developer account at build.nvidia.com gives. Needs Node.js 22 or later for the install, `uv`, and no GPU: a training run in the lab takes about half a minute on a laptop CPU.
+
+The lab's `AGENTS.md` holds the rules the agent works by: baseline first, one change at a time behind a setting, never a conclusion from one seed, equal budgets, a fixed evaluation, and a note for every experiment, including the ones that did not work. `ptk` enforces what can be enforced: paired runs over several seeds, a replication on fresh seeds before a win counts, and a check that the evaluation and the data split were not touched. See `workspace/README.md`.
+
+The agent runs as you, on your machine, with no sandbox. In `open` it asks before any shell command other than the lab's own tools and reading files. `ask` does not wait for answers, and `LAB_AUTO=1` lets it run every command the lab's settings do not deny. See SECURITY.md before using that on a machine you care about.
 
 ## Requirements
 

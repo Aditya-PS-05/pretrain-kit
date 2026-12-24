@@ -1,0 +1,41 @@
+{
+  // The agent's settings for this lab. Made by pretrain-kit's scripts/lab.sh.
+  // No key is stored here: the provider reads NVIDIA_API_KEY from the environment.
+  "$schema": "https://opencode.ai/config.json",
+  "model": "@MODEL@",
+  "providers": {
+    "nvidia": {
+      "settings": {
+        // A reasoning model can think for many minutes before its first word.
+        "headerTimeout": 900000,
+        "chunkTimeout": 900000
+      }
+    }
+  },
+  // Later rules win. Anything not matched here is asked about.
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "bin/py *", "effect": "allow" },
+    { "action": "shell", "resource": "bin/ptk *", "effect": "allow" },
+    { "action": "shell", "resource": "ls *", "effect": "allow" },
+    { "action": "shell", "resource": "cat *", "effect": "allow" },
+    { "action": "shell", "resource": "head *", "effect": "allow" },
+    { "action": "shell", "resource": "tail *", "effect": "allow" },
+    { "action": "shell", "resource": "grep *", "effect": "allow" },
+    { "action": "shell", "resource": "wc *", "effect": "allow" },
+    { "action": "shell", "resource": "git status*", "effect": "allow" },
+    { "action": "shell", "resource": "git diff*", "effect": "allow" },
+    { "action": "shell", "resource": "git log*", "effect": "allow" },
+    { "action": "shell", "resource": "git add *", "effect": "allow" },
+    { "action": "shell", "resource": "git commit *", "effect": "allow" },
+    // Never, even when everything else is approved without asking.
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "shell", "resource": "sudo *", "effect": "deny" },
+    { "action": "shell", "resource": "git push*", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" },
+    { "action": "shell", "resource": "curl *", "effect": "deny" },
+    { "action": "shell", "resource": "wget *", "effect": "deny" },
+    { "action": "shell", "resource": "ssh *", "effect": "deny" },
+    { "action": "shell", "resource": "scp *", "effect": "deny" }
+  ]
+}

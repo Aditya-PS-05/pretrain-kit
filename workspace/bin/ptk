@@ -1,0 +1,15 @@
+#!/bin/bash
+# ptk, the tool that records runs and makes comparisons between them honest.
+#   bin/ptk compare --baseline "bin/py -m lab.train --seed {seed}" \
+#                   --candidate "bin/py -m lab.train --seed {seed} --lr 1e-3" --metric val_loss
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+for PTK in "$HERE/.agents/skills/experiment-integrity/scripts/ptk.py" \
+           "$HERE/../pack/skills/experiment-integrity/scripts/ptk.py"; do
+  if [ -f "$PTK" ]; then
+    cd "$HERE"
+    exec python3 "$PTK" "$@"
+  fi
+done
+echo "ptk.py not found: run scripts/install_pack.py from pretrain-kit on this folder" >&2
+exit 1

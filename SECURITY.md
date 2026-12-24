@@ -58,6 +58,17 @@ The gap: Harbor's allowlists admit whole hosts, not ports. An agent that runs in
 
 A side effect of the proxy, measured in December 2026 from a task container: a request whose answer arrives within 15 seconds, or is streamed, works; a non-streamed answer that takes longer is cut at 15.0 seconds ("remote end closed connection without response"). Harnesses inside the container that wait for whole answers therefore fail with slow models. See the README: use terminus-2 with local models.
 
+## The lab's agent
+
+`scripts/lab.sh` starts a coding agent (OpenCode) in a lab folder. It is not the graded, containerised setting the rest of this file describes:
+
+- **No sandbox.** The agent's shell commands run as you, with your files, your network and your credentials in reach. OpenCode's own documentation says the same of its shell tool.
+- **What the lab's settings do.** `opencode.jsonc` allows the lab's tools (`bin/py`, `bin/ptk`), reading files and local git commands without a question, asks about every other shell command, and denies access to files outside the lab, `sudo`, `git push`, `rm -rf`, `curl`, `wget`, `ssh` and `scp`. The deny rules match the text of a command. A command wrapped in another (`bash -c "..."`, a Python one-liner) is not matched by them, so they stop accidents, not intent.
+- **`LAB_AUTO=1`** approves every command that is not denied, with no one watching. Use it in a container, a virtual machine or a machine with nothing on it you would miss, and never in a folder holding text you did not write: a document that tells the agent to run something is the usual way such an agent is turned against its user.
+- **The key.** `lab.sh` reads only the `NVIDIA_API_KEY` line of `.env` and passes it in the environment. It is not written into the lab. The agent's own shell commands inherit the environment, so the agent can read the key; use a key you can revoke.
+- **What is sent out.** The lab's files, as the agent reads them, go to the model's provider. Do not open a lab on data you may not send there.
+- **Not reviewed.** OpenCode itself, and its behaviour under these settings, have not been audited here. The permission rules were written from its documentation and tried on two requests.
+
 ## Before sharing results
 
 - `find jobs -type l` lists links that agents created in their log folders. Remove them before uploading `jobs/`.

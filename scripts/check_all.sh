@@ -11,7 +11,7 @@ echo "== unit tests (Python 3.12)"
 uv run --no-project --python 3.12 --with pytest --with numpy --with "mcp>=2.4,<3" pytest tests/ -q -p no:cacheprovider
 
 echo "== unit tests (Python 3.9, the oldest supported for the scripts and ptk)"
-uv run --no-project --python 3.9 --with pytest pytest tests/test_ptk.py tests/test_scoreboard.py tests/test_validate_static.py tests/test_pin_hashes.py tests/test_claude_code_bridge.py tests/test_stream_proxy.py -q -p no:cacheprovider
+uv run --no-project --python 3.9 --with pytest pytest tests/test_ptk.py tests/test_scoreboard.py tests/test_validate_static.py tests/test_pin_hashes.py tests/test_claude_code_bridge.py tests/test_stream_proxy.py tests/test_workspace.py -q -p no:cacheprovider
 
 echo "== judge isolation, as root in a container"
 scripts/test_judge_in_docker.sh
