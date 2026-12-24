@@ -1,6 +1,6 @@
 """Train the model once and report how it did.
 
-    python -m lab.train                       # the baseline: about half a minute on a laptop CPU
+    python -m lab.train                       # the baseline: about a quarter of a minute on a laptop CPU
     python -m lab.train --seed 3 --lr 3e-3
     python -m lab.train --data my_corpus.txt --tokenizer bpe --vocab-size 1024 --steps 2000
 
@@ -22,6 +22,9 @@ What the fields mean:
     bytes_seen          how much training text those steps read: the budget to hold equal
     tokens_seen         the same in tokens
     eval_set            a hash of the validation text: two runs are comparable only if it is equal
+    platform, device, threads
+                        where the run happened. The same seed gives slightly different numbers on
+                        another platform (the lab's container is Linux), so compare runs made in one place
 
 One seed fixes everything random in a run: the initial weights, the batches
 and dropout. The corpus and its split do not depend on it. The same seed gives
@@ -31,6 +34,7 @@ thread count changes the order of additions, and the last digits with it.
 import argparse
 import json
 import math
+import platform
 import sys
 import time
 
@@ -72,7 +76,9 @@ def parse(argv=None):
                         "run stopped this way never finished its decay, and how far it got depends on the machine")
     p.add_argument("--eval-bytes", type=int, default=1_000_000,
                    help="score at most this much text of a split, cut at a document boundary")
-    p.add_argument("--device", default="auto", help="auto, cpu, cuda or mps")
+    p.add_argument("--device", default="auto",
+                   help="auto (a CUDA GPU if there is one, else the CPU), cpu, cuda or mps. Apple's mps is "
+                        "never picked by auto: it does not repeat a seed exactly")
     p.add_argument("--threads", type=int, default=0, help="CPU threads; 0 leaves PyTorch's default")
     p.add_argument("--test", action="store_true", help="also score the test split: for a final result only")
     args = p.parse_args(argv)
@@ -163,7 +169,9 @@ def run(args):
         optimizer.step()
         recent = (recent + [loss.item()])[-20:]
         if args.eval_every and step % args.eval_every == 0:
+            eval_started = time.time()
             val = score("val")["loss"]
+            train_started += time.time() - eval_started      # time spent scoring is not training time
             curve.append([step, round(val, 5)])
             print("step %d  train %.4f  val %.4f" % (step, sum(recent) / len(recent), val), file=sys.stderr)
         elif step % 50 == 0:
@@ -188,6 +196,7 @@ def run(args):
         "tokenizer": args.tokenizer if args.tokenizer == "byte" else "%s-%d" % (args.tokenizer, tokenizer.vocab_size),
         "eval_set": corpus.fingerprint(scored["val"]),
         "device": str(device),
+        "platform": "%s-%s" % (platform.system().lower(), platform.machine().lower()),
         "threads": torch.get_num_threads(),
         "train_seconds": round(train_seconds, 2),
         "seconds": round(time.time() - started, 2),

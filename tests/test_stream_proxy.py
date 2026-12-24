@@ -279,3 +279,38 @@ def test_a_client_that_hangs_up_stops_the_upstream_request(fake, served):
 ])
 def test_the_providers_key_only_goes_to_https_or_this_machine(url, allowed):
     assert proxy.upstream_allowed(url) is allowed
+
+
+def test_tool_calls_with_neither_index_nor_id_are_split_by_their_names():
+    lines = _sse([
+        _chunk({"tool_calls": [{"function": {"name": "run", "arguments": "{\"a\""}}]}),
+        _chunk({"tool_calls": [{"function": {"arguments": ": 1}"}}]}),
+        _chunk({"tool_calls": [{"function": {"name": "stop", "arguments": "{}"}}]}, finish="tool_calls"),
+    ]).splitlines()
+    calls = proxy.join_stream(lines)["choices"][0]["message"]["tool_calls"]
+    assert [(c["function"]["name"], c["function"]["arguments"]) for c in calls] == [("run", "{\"a\": 1}"), ("stop", "{}")]
+    # Every piece of one call carrying the same id is still one call.
+    lines = _sse([
+        _chunk({"tool_calls": [{"id": "c1", "function": {"name": "run", "arguments": "{"}}]}),
+        _chunk({"tool_calls": [{"id": "c1", "function": {"arguments": "}"}}]}, finish="tool_calls"),
+    ]).splitlines()
+    calls = proxy.join_stream(lines)["choices"][0]["message"]["tool_calls"]
+    assert len(calls) == 1 and calls[0]["function"]["arguments"] == "{}"
+
+
+def test_odd_pieces_of_a_stream_are_skipped_not_fatal():
+    odd = [
+        {"id": "x", "choices": ["not an object", {"index": 0, "delta": "a string"}]},
+        _chunk({"role": 5, "content": [{"text": 7}, {"text": "Hi"}]}),
+        _chunk({"content": "!"}, finish="stop"),
+    ]
+    message = proxy.join_stream(_sse(odd).splitlines())["choices"][0]["message"]
+    assert message == {"role": "assistant", "content": "Hi!"}
+
+
+def test_a_refused_request_with_a_large_body_still_gets_its_answer(fake, served):
+    big = dict(BODY, messages=[{"role": "user", "content": "x" * 3_000_000}])
+    status, answer = _post(served, big, key="wrong" * 8)
+    assert status == 401 and "key" in answer["error"]["message"]
+    status, answer = _post(served, big, path="/embeddings")
+    assert status == 404

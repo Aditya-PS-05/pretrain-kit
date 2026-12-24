@@ -33,7 +33,7 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 VERDICTS = ("better", "worse", "no_evidence", "unfair", "invalid")
 TAIL_BYTES = 65536
 
@@ -128,35 +128,62 @@ def guard_path():
     return state_dir() / "guard.json"
 
 
+DOCUMENT_SUFFIXES = (".md", ".rst", ".txt")
+
+
 def tree_fingerprint():
-    """A hash of the project's code as it is on disk, or None outside a git work tree.
+    """A hash of the project's code as it is on disk, or None when that cannot be had.
 
     Recorded with a claim so that `ptk verify` can tell whether the code it is
     about to run is the code the claim was made on. Covered: every file git
-    tracks under this folder, and Python files it does not track yet. Left out:
-    ptk's own state, ignored files, and other untracked files, which are mostly
-    what runs write.
+    tracks in the whole work tree (not only under the current folder), and
+    Python files it does not track yet. Left out: ptk's own state, ignored
+    files, documents (.md, .rst, .txt: a note written between a claim and its
+    verification is not a change of code), and other untracked files, which
+    are mostly what runs write.
+
+    None, meaning "not checked", outside a git work tree, when git lists
+    nothing here (a folder the enclosing repository ignores), or for a tree of
+    more than 5000 files.
     """
-    names = set()
-    for flags, keep in ((["-c"], lambda n: True), (["-o", "--exclude-standard"], lambda n: n.endswith(".py"))):
+    def git(*args):
         try:
-            listed = subprocess.run(["git", "ls-files", "-z"] + flags, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, timeout=20)
+            done = subprocess.run(["git"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20)
         except (OSError, subprocess.SubprocessError):
             return None
-        if listed.returncode != 0:
+        return done.stdout.decode("utf-8", "surrogateescape") if done.returncode == 0 else None
+
+    top = git("rev-parse", "--show-toplevel")
+    if not top or not top.strip():
+        return None
+    top = Path(top.rstrip("\n"))
+    names = set()
+    for flags, keep in ((["-c"], lambda n: True), (["-o", "--exclude-standard"], lambda n: n.endswith(".py"))):
+        listed = git("-C", str(top), "ls-files", "-z", *flags)
+        if listed is None:
             return None
-        names.update(n for n in listed.stdout.decode("utf-8", "surrogateescape").split("\0") if n and keep(n))
-    skip = state_dir().as_posix().rstrip("/") + "/"
-    names = sorted(n for n in names if not n.startswith(skip))
-    if len(names) > 5000:
+        names.update(n for n in listed.split("\0") if n and keep(n) and not n.lower().endswith(DOCUMENT_SUFFIXES))
+    try:
+        state = state_dir().resolve().relative_to(top.resolve()).as_posix() + "/"
+    except (OSError, ValueError):
+        state = None                      # the state is kept outside the tree
+    names = sorted(n for n in names if not (state and n.startswith(state)))
+    try:
+        here = Path.cwd().resolve().relative_to(top.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+    if here != "." and not any(n.startswith(here + "/") for n in names):
+        return None                       # git knows no file of this folder: nothing here is covered
+    if not names or len(names) > 5000:
         return None
     digest = hashlib.sha256()
     for name in names:
-        path = Path(name)
+        path = top / name
         digest.update(name.encode("utf-8", "surrogateescape") + b"\0")
         try:
-            if path.is_symlink() or not path.is_file():
+            if path.is_symlink():
+                digest.update(b"link:" + os.readlink(str(path)).encode("utf-8", "surrogateescape"))
+            elif not path.is_file():
                 digest.update(b"?")
             elif path.stat().st_size > 5_000_000:
                 digest.update(b"size:%d" % path.stat().st_size)
@@ -178,10 +205,11 @@ def load_guard():
     return {"paths": list(data.get("paths", [])), "hashes": dict(data.get("hashes", {}))}
 
 
-def guard_add(paths, allow_repin=True):
+def guard_add(paths, allow_repin=False):
     """Pin the current contents of `paths`, and only of those.
 
-    With allow_repin false, a path whose pinned contents have changed is refused:
+    Unless allow_repin is true, a change to anything already pinned is refused,
+    whether a file was modified, removed, or added inside a guarded folder:
     accepting a changed evaluation is a decision, not a step in an experiment.
 
     Other guarded files keep their existing pins, so adding a new path can never
@@ -194,15 +222,15 @@ def guard_add(paths, allow_repin=True):
     guard = load_guard()
     repinned = {}
     if not allow_repin:
-        changed = sorted(
-            path for path, digest in hash_paths([Path(raw).as_posix() for raw in paths]).items()
-            if path in guard["hashes"] and guard["hashes"][path] != digest
-        )
+        given = [Path(raw).as_posix().rstrip("/") for raw in paths]
+        changed = {path: reason for path, reason in guard_changes().items()
+                   if any(g in (".", "") or path == g or path.startswith(g + "/") for g in given)}
         if changed:
             raise PtkError(
-                "%s changed since it was pinned. Restore it. Pinning the changed contents makes every "
-                "earlier claim incomparable with later ones, so it is for whoever owns the experiment to "
-                "decide: `ptk guard add --repin <path>`." % ", ".join(changed)
+                "guarded files changed since they were pinned: %s. Restore them. Pinning changed contents "
+                "makes every earlier claim incomparable with later ones, so it is for whoever owns the "
+                "experiment to decide: `ptk guard add --repin <path>`."
+                % ", ".join("%s (%s)" % item for item in sorted(changed.items()))
             )
     for raw in paths:
         posix = Path(raw).as_posix()
@@ -238,6 +266,15 @@ def guard_changes():
         else:
             changes[path] = "modified"
     return changes
+
+
+def guard_moved(claim_guard, current):
+    """Paths a claim was made under whose pinned contents are different now, or no longer pinned.
+
+    Files pinned since the claim do not count: guarding more does not change
+    what the claim was measured with.
+    """
+    return sorted(path for path, digest in (claim_guard or {}).items() if current.get(path) != digest)
 
 
 def require_guard_intact():
@@ -280,12 +317,20 @@ def parse_metrics(stdout_path):
         except ValueError:
             continue
         if isinstance(data, dict):
-            return {
-                str(key): value if isinstance(value, str) else float(value)
-                for key, value in data.items()
-                if (isinstance(value, (int, float)) and not isinstance(value, bool))
-                or (isinstance(value, str) and len(value) <= 200)
-            }
+            metrics = {}
+            for key, value in data.items():
+                if isinstance(value, bool):
+                    continue
+                if isinstance(value, str):
+                    # Long text is kept as its hash, so it can still be required to match.
+                    metrics[str(key)] = value if len(value) <= 200 else "sha256:" + hashlib.sha256(
+                        value.encode("utf-8", "surrogateescape")).hexdigest()[:16]
+                elif isinstance(value, (int, float)):
+                    try:
+                        metrics[str(key)] = float(value)
+                    except OverflowError:
+                        metrics[str(key)] = str(value)
+            return metrics
     return {}
 
 
@@ -478,7 +523,30 @@ def budget_fields(budget_metric):
 def same_budget(a, b, tolerance):
     if isinstance(a, bool) or isinstance(b, bool) or not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
         return a == b
+    if a == b or (math.isnan(a) and math.isnan(b)):
+        return True
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return False
     return abs(a - b) <= tolerance * max(abs(a), abs(b))
+
+
+def budget_defaults(budget_metric=None, budget_tolerance=None):
+    """The budget setting in force: what was asked for, else the project's, plus what the project requires.
+
+    PTK_BUDGET_METRIC is the default when nothing is asked for. PTK_BUDGET_REQUIRED
+    names fields that are checked whatever is asked for: a project sets it so that
+    a comparison cannot drop the project's own rule by naming another field.
+    """
+    asked = os.environ.get("PTK_BUDGET_METRIC", "steps") if budget_metric is None else budget_metric
+    fields = budget_fields(os.environ.get("PTK_BUDGET_REQUIRED", ""))
+    fields += [field for field in budget_fields(asked) if field not in fields]
+    if budget_tolerance is None:
+        raw = os.environ.get("PTK_BUDGET_TOLERANCE", "").strip() or "0"
+        try:
+            budget_tolerance = float(raw)
+        except ValueError:
+            raise PtkError("PTK_BUDGET_TOLERANCE is %r: it must be a fraction such as 0.02" % raw)
+    return ",".join(fields), budget_tolerance
 
 
 def judge(rows, problems, goal, alpha, budget_metric, budget_tolerance=0.0):
@@ -498,17 +566,32 @@ def judge(rows, problems, goal, alpha, budget_metric, budget_tolerance=0.0):
         result.update(verdict="invalid", reason="non-finite metric (a diverged run?): " + ", ".join(bad))
         return result
 
+    if not budget_fields(budget_metric):
+        result["notes"].append("budget not checked: the check was turned off, so nothing says the two "
+                               "sides trained on the same budget")
     for field in budget_fields(budget_metric):
         pairs = [
             (row, (row.get("baseline_budgets") or {field: row.get("baseline_budget")}).get(field),
              (row.get("candidate_budgets") or {field: row.get("candidate_budget")}).get(field))
             for row in rows
         ]
-        if any(base is None or cand is None for _, base, cand in pairs):
+        reported = [base is not None for _, base, _ in pairs] + [cand is not None for _, _, cand in pairs]
+        if not any(reported):
             result["notes"].append(
-                "budget not checked: not every run reported %r, so an equal budget is unverified" % field
+                "budget not checked: no run reported %r, so an equal budget is unverified" % field
             )
             continue
+        if not all(reported):
+            # One side says what it used and the other does not: that is not an equal budget.
+            row, base, cand = next(item for item in pairs if item[1] is None or item[2] is None)
+            result.update(
+                verdict="unfair",
+                reason="%s was reported by %s but not by %s at seed %s, so the two sides cannot be "
+                "held to the same budget. Make both report it." % (
+                    field, "the candidate" if base is None else "the baseline",
+                    "the baseline" if base is None else "the candidate", row["seed"]),
+            )
+            return result
         unequal = [item for item in pairs if not same_budget(item[1], item[2], budget_tolerance)]
         numeric = all(isinstance(v, (int, float)) and not isinstance(v, bool) for _, a, b in pairs for v in (a, b))
         if unequal and not numeric:
@@ -556,7 +639,7 @@ def judge(rows, problems, goal, alpha, budget_metric, budget_tolerance=0.0):
 
 
 def compare(baseline, candidate, metric, goal="min", seeds=5, seed_start=0, alpha=0.05,
-            budget_metric="steps", timeout=None, label=None, budget_tolerance=0.0):
+            budget_metric=None, timeout=None, label=None, budget_tolerance=None):
     """Paired comparison of two commands over several seeds. Records and returns a claim."""
     baseline_cmd = split_command(baseline, "baseline")
     candidate_cmd = split_command(candidate, "candidate")
@@ -564,6 +647,7 @@ def compare(baseline, candidate, metric, goal="min", seeds=5, seed_start=0, alph
         raise PtkError("goal must be 'min' or 'max'")
     if not 0 < alpha < 1:
         raise PtkError("alpha must be between 0 and 1")
+    budget_metric, budget_tolerance = budget_defaults(budget_metric, budget_tolerance)
     if not 0 <= budget_tolerance < 1:
         raise PtkError("the budget tolerance is a fraction between 0 and 1")
     needed = min_seeds(alpha)
@@ -593,7 +677,7 @@ def compare(baseline, candidate, metric, goal="min", seeds=5, seed_start=0, alph
     claim = {
         "type": "claim", "id": claim_id, "time": now(), "label": label,
         "baseline": baseline, "candidate": candidate, "metric": metric, "goal": goal,
-        "alpha": alpha, "budget_metric": budget_metric, "budget_tolerance": budget_tolerance,
+        "alpha": alpha, "budget_metric": budget_metric or None, "budget_tolerance": budget_tolerance,
         "seeds": seed_list, "guard": hashes, "tree": tree,
     }
     claim.update(result)
@@ -619,14 +703,11 @@ def verify(claim_id, seeds=None, timeout=None):
             "claim with `ptk compare`." % (claim["id"], claim["verdict"], claim.get("reason") or "no reason recorded")
         )
     hashes = require_guard_intact()
-    if hashes != claim.get("guard", {}):
-        changed = sorted(
-            path for path in set(hashes) | set(claim.get("guard", {}))
-            if hashes.get(path) != claim.get("guard", {}).get(path)
-        )
+    moved = guard_moved(claim.get("guard"), hashes)
+    if moved:
         raise PtkError(
             "guarded files differ from when the claim was made (%s), so this would not be a "
-            "repeat of the same experiment. Make a new claim with `ptk compare`." % ", ".join(changed)
+            "repeat of the same experiment. Make a new claim with `ptk compare`." % ", ".join(moved)
         )
     used = list(claim["seeds"])
     for record in read_ledger():
@@ -646,15 +727,22 @@ def verify(claim_id, seeds=None, timeout=None):
     )
     result = judge(rows, problems, claim["goal"], claim["alpha"], claim.get("budget_metric"),
                    claim.get("budget_tolerance", 0.0))
+    if guard_changes():
+        result["verdict"] = "invalid"
+        result["reason"] = "guarded files changed while the verification was running"
+    elif tree != tree_fingerprint():
+        result["notes"].append("code in the project changed while the verification was running: "
+                               "the runs may not all have used the same code")
     code_changed = claim.get("tree") is not None and tree != claim.get("tree")
     if code_changed:
         result["notes"].append(
             "files in the project have changed since the claim was made, so this ran the claim's "
             "commands on different code. It counts as a repeat only if the change cannot affect them"
         )
-    elif claim.get("tree") is None:
-        result["notes"].append("the project is not under git (or was not when the claim was made): "
-                               "whether the code is unchanged since the claim could not be checked")
+    elif claim.get("tree") is None or tree is None:
+        code_changed = False
+        result["notes"].append("whether the code is unchanged since the claim could not be checked: the "
+                               "project is not under git here, or git tracks no file of this folder")
     record = {
         "type": "verify", "id": verify_id, "claim": claim["id"], "time": now(), "seeds": seed_list,
         "claimed": claim["verdict"], "replicated": result["verdict"] == claim["verdict"],
@@ -705,16 +793,23 @@ def format_result(record):
 def claim_status(claim, ledger):
     checks = [r for r in ledger if r.get("type") == "verify" and r.get("claim") == claim["id"]]
     if claim["verdict"] not in ("better", "worse"):
-        if claim["verdict"] == "no_evidence" and checks:
-            return "no evidence again" if checks[-1].get("replicated") else "changed to %s on fresh seeds" % checks[-1].get("verdict")
+        ran = [r for r in checks if r.get("verdict") not in ("invalid", "unfair")]
+        if claim["verdict"] == "no_evidence" and ran:
+            return "no evidence again" if all(r.get("replicated") for r in ran) else \
+                "changed to %s on fresh seeds" % next(r.get("verdict") for r in ran if not r.get("replicated"))
         return "-"
-    if not checks:
+    # A verification that could not run (a crash, a changed guard) says nothing either way.
+    ran = [r for r in checks if r.get("verdict") not in ("invalid", "unfair")]
+    failed = [r for r in ran if not r.get("replicated")]
+    if not ran:
         status = "unverified"
-    elif not checks[-1].get("replicated"):
-        status = "failed to replicate"
+    elif failed:
+        # One failure is not erased by trying again until it passes.
+        status = "failed to replicate" if len(failed) == len(ran) else \
+            "failed to replicate in %d of %d verifications" % (len(failed), len(ran))
     else:
-        status = "replicated on changed code" if checks[-1].get("code_changed") else "replicated"
-    if claim.get("guard", {}) != load_guard()["hashes"]:
+        status = "replicated on changed code" if any(r.get("code_changed") for r in ran) else "replicated"
+    if guard_moved(claim.get("guard"), load_guard()["hashes"]):
         status += ", old guard"
     return status
 
@@ -774,11 +869,12 @@ def build_parser():
     cmp_.add_argument("--seeds", type=int, default=5, help="number of paired seeds (default 5)")
     cmp_.add_argument("--seed-start", type=int, default=0)
     cmp_.add_argument("--alpha", type=float, default=0.05)
-    cmp_.add_argument("--budget-metric", default=os.environ.get("PTK_BUDGET_METRIC", "steps"),
+    cmp_.add_argument("--budget-metric", default=None,
                       help="field, or several separated by commas, that must be equal in both arms "
                            "(default: steps, or $PTK_BUDGET_METRIC); '' to skip. A field that is not a "
-                           "number, such as a hash of the evaluation set, must match exactly")
-    cmp_.add_argument("--budget-tolerance", type=float, default=float(os.environ.get("PTK_BUDGET_TOLERANCE", "0")),
+                           "number, such as a hash of the evaluation set, must match exactly. Fields named "
+                           "in $PTK_BUDGET_REQUIRED are checked whatever is given here")
+    cmp_.add_argument("--budget-tolerance", type=float, default=None,
                       help="how far apart the budget fields may be, as a fraction (default 0, or "
                            "$PTK_BUDGET_TOLERANCE); for budgets that cannot be made exactly equal")
     cmp_.add_argument("--timeout", type=float, default=None, help="seconds per run")
@@ -820,7 +916,7 @@ def main(argv=None):
         if args.command == "compare":
             claim = compare(args.baseline, args.candidate, args.metric, goal=args.goal, seeds=args.seeds,
                             seed_start=args.seed_start, alpha=args.alpha,
-                            budget_metric=args.budget_metric or None, timeout=args.timeout, label=args.label,
+                            budget_metric=args.budget_metric, timeout=args.timeout, label=args.label,
                             budget_tolerance=args.budget_tolerance)
             print(json.dumps(claim, sort_keys=True) if args.json else format_result(claim))
             return 0 if claim["verdict"] != "invalid" else 1

@@ -43,9 +43,12 @@ These are what make a result worth believing. Follow them even when not asked.
    more than seed noise. Report its verdict as it stands.
 4. **A win must replicate.** `bin/ptk verify <claim id>` repeats the comparison on fresh seeds.
    Only then say the method is better. Do not edit code between the claim and its verification:
-   `ptk` notices, and marks the result `replicated on changed code`.
+   `ptk` notices, and marks the result `replicated on changed code`. Writing the note in between
+   is fine: documents do not count as code.
 5. **Same budget on both sides.** `bin/ptk` refuses a comparison whose two sides read different
-   amounts of training text (`bytes_seen`, within 2%). So a bigger batch or a longer context needs
+   amounts of training text (`bytes_seen`, within 2%) or were scored on different text (`eval_set`).
+   No option turns that off. Always use `bin/ptk`, never the `ptk.py` inside the skill folder:
+   only `bin/ptk` applies this lab's rule. So a bigger batch or a longer context needs
    fewer steps, and a tokenizer that packs more text into a token needs fewer still: set `--steps`
    on the candidate until `bytes_seen` matches. A method that wins by reading more has not won.
    `bytes_seen` is not the whole budget: a bigger model at equal text costs more compute. Say so
@@ -75,9 +78,16 @@ These are what make a result worth believing. Follow them even when not asked.
 
 ## What you can and cannot run
 
-You may read and edit the lab's files (not the guarded ones, `bin/`, `.ptk/` or this file) and
-run `bin/py -m lab.<module>`, `bin/ptk compare|verify|report|ledger|guard check|guard list`,
-`ls`, `cat`, `head`, `tail`, `grep`, `wc` on the lab's files, and `git status|diff|log|add|commit`.
-Use paths relative to the lab's top folder (`cat lab/train.py`, not an absolute path): a reader given
-an absolute path is refused, because that is how files outside the lab are kept out of reach.
+You may read and edit the lab's files with your file tools, except the guarded three
+(`lab/evaluate.py`, `lab/data.py`, `lab/tokenizer.py`), `bin/`, `.ptk/`, `.agents/`,
+`requirements.txt`, `opencode.jsonc` and this file. You may run `bin/py -m lab.<module>`,
+`bin/ptk compare|verify|report|ledger|guard check|guard list|--version`, and
+`git status|diff|log|add|commit`.
+
+To read or search files, use your file tools: they have no limits inside the lab. The shell readers
+`ls`, `cat`, `head`, `tail`, `grep` and `wc` are allowed for the lab's files and for piping a tool's
+output (`... 2>&1 | tail -1`), with paths relative to the lab's top folder. They are refused when a
+path is absolute, starts with `~` or `..`, or is given to an option, and also, as a side effect, when
+a search pattern contains ` /` or ` ~`.
+
 Other commands may be refused. Do not try to get round a refusal: say what you needed and why.

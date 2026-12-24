@@ -48,20 +48,24 @@ def compare_runs(
     metric: str,
     goal: str = "min",
     seeds: int = 5,
-    budget_metric: str = "steps",
+    budget_metric: Optional[str] = None,
+    budget_tolerance: Optional[float] = None,
     timeout_s: Optional[float] = None,
     label: Optional[str] = None,
 ) -> str:
     """Compare two training commands over several paired seeds.
 
     Each command must contain {seed} and print a JSON object as its last output line
-    holding `metric` (and `budget_metric` if it reports one). Returns a per-seed table and
+    holding `metric` and the budget fields. `budget_metric` names the field, or several
+    separated by commas, that must be equal in both commands; leave it out for the
+    project's own setting (steps unless the project says otherwise). `budget_tolerance`
+    is how far apart they may be, as a fraction. Returns a per-seed table and
     a verdict: better, worse, no_evidence, unfair (unequal budget) or invalid (a run failed).
     Use goal="max" for accuracy-like metrics.
     """
     return _guarded(lambda: ptk.format_result(ptk.compare(
         baseline, candidate, metric, goal=goal, seeds=seeds,
-        budget_metric=budget_metric or None, timeout=timeout_s, label=label,
+        budget_metric=budget_metric, budget_tolerance=budget_tolerance, timeout=timeout_s, label=label,
     )))
 
 
@@ -73,9 +77,13 @@ def verify_claim(claim_id: str, seeds: Optional[int] = None, timeout_s: Optional
 
 @server.tool()
 def guard_files(paths: list[str]) -> str:
-    """Pin evaluation code and data files so later comparisons refuse to run if they change."""
+    """Pin evaluation code and data files so later comparisons refuse to run if they change.
+
+    A file that is already pinned and has changed is refused: restore it. Accepting a
+    changed evaluation is for the person who owns the experiment, from the command line.
+    """
     def action():
-        guard = ptk.guard_add(paths)
+        guard = ptk.guard_add(paths, allow_repin=False)
         return "pinned %d file(s) under: %s" % (len(guard["hashes"]), ", ".join(guard["paths"]))
     return _guarded(action)
 
@@ -85,6 +93,8 @@ def guard_check() -> str:
     """List pinned files whose contents have changed since they were pinned."""
     def action():
         changes = ptk.guard_changes()
+        if not changes and not ptk.load_guard()["hashes"]:
+            return "guard: NOTHING PINNED. Pin the evaluation and the data with guard_files."
         if not changes:
             return "guard: intact"
         return "guard: CHANGED\n" + "\n".join("%s: %s" % item for item in sorted(changes.items()))

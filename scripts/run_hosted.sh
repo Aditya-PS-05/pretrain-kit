@@ -26,7 +26,7 @@
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-  sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+  awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"
   exit 2
 fi
 
@@ -53,8 +53,10 @@ fi
 if [ -z "${!KEY_NAME:-}" ] && [ -f .env ]; then
   VALUE=$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}${KEY_NAME}=//p" .env | tail -1 | tr -d '\r')
   case "$VALUE" in
-    \"*\") VALUE=${VALUE#\"}; VALUE=${VALUE%\"} ;;
-    \'*\') VALUE=${VALUE#\'}; VALUE=${VALUE%\'} ;;
+    \"*\"*) VALUE=${VALUE#\"}; VALUE=${VALUE%%\"*} ;;
+    \'*\'*) VALUE=${VALUE#\'}; VALUE=${VALUE%%\'*} ;;
+    *) VALUE=${VALUE%%[[:space:]]#*}                               # a comment after the value
+       VALUE=${VALUE%"${VALUE##*[![:space:]]}"} ;;                 # spaces after it
   esac
   [ -n "$VALUE" ] && export "$KEY_NAME=$VALUE"
   unset VALUE
@@ -125,9 +127,15 @@ finish() {
   trap - EXIT
   exit "$STATUS"
 }
+RUN_PID=""
+stop_run() {        # $1: the status to end with. Stops the harness, then leaves through finish.
+  STATUS=$1
+  [ -n "$RUN_PID" ] && kill "$RUN_PID" 2>/dev/null || true
+  exit "$STATUS"
+}
 trap finish EXIT
-trap 'STATUS=130; exit 130' INT
-trap 'STATUS=143; exit 143' TERM
+trap 'stop_run 130' INT
+trap 'stop_run 143' TERM
 case "$HARNESS" in
   terminus*)
     if [ "${PTK_STREAM:-1}" != "0" ]; then
@@ -174,10 +182,15 @@ command -v caffeinate >/dev/null 2>&1 && AWAKE=(caffeinate -i)
 
 # Two trials at a time: free tiers limit requests per minute, and each trial
 # also runs a container on this machine. Later flags win, so -n 4 overrides.
+# In the background and waited for, so that a signal to this script is acted on at once
+# and not only when the run has ended.
 ${AWAKE[@]+"${AWAKE[@]}"} uvx harbor@0.30.0 run \
   -p tasks -a "$HARNESS" -m "openai/$MODEL" \
   --base-url "$BASE_URL" --api-key-name "$KEY_NAME" \
   -o jobs -n 2 -y \
-  ${EXTRA[@]+"${EXTRA[@]}"} ${JOB_ARGS[@]+"${JOB_ARGS[@]}"} "$@" || STATUS=$?
+  ${EXTRA[@]+"${EXTRA[@]}"} ${JOB_ARGS[@]+"${JOB_ARGS[@]}"} "$@" &
+RUN_PID=$!
+wait "$RUN_PID" || STATUS=$?
+RUN_PID=""
 
 exit "$STATUS"

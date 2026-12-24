@@ -48,7 +48,9 @@ It prints each seed's pair, the mean improvement with a 95% interval, a p-value,
 | `unfair` | The arms reported different budgets (`steps` unless told otherwise) | Give both the same budget and rerun |
 | `invalid` | A run crashed, diverged, or printed no metric | Fix the run; the reason is printed |
 
-**The budget check covers only the fields you name.** Equal `steps` says nothing about batch size, context length or how much text a token is: a candidate with twice the batch passes on `steps` while training on twice the data. Name every field that makes up the budget, separated by commas: `--budget-metric steps,tokens_seen`. When two budgets cannot be made exactly equal (a different tokenizer reads a different amount of text per step), allow a small difference with `--budget-tolerance 0.02` and say so in the report. The defaults can be set once for a project with `PTK_BUDGET_METRIC` and `PTK_BUDGET_TOLERANCE`. If a run reports no budget at all, the output says an equal budget was not checked; check it yourself.
+If the project has its own wrapper for this tool (a `bin/ptk`), use that and not `scripts/ptk.py` directly: the wrapper carries the project's budget rule.
+
+**The budget check covers only the fields you name.** Equal `steps` says nothing about batch size, context length or how much text a token is: a candidate with twice the batch passes on `steps` while training on twice the data. Name every field that makes up the budget, separated by commas: `--budget-metric steps,tokens_seen`. When two budgets cannot be made exactly equal (a different tokenizer reads a different amount of text per step), allow a small difference with `--budget-tolerance 0.02` and say so in the report. The defaults can be set once for a project with `PTK_BUDGET_METRIC` and `PTK_BUDGET_TOLERANCE`, and `PTK_BUDGET_REQUIRED` names fields that are checked whatever the command line says. If no run reports a budget field, the output says an equal budget was not checked; check it yourself. If only one side reports it, the verdict is `unfair`.
 
 **The metric must mean the same thing in both arms.** A loss per token is not comparable across tokenizers, and a loss on one validation set is not comparable with a loss on another. Compare on a metric that survives the change (bits per byte, accuracy on a fixed set), or do not compare.
 
@@ -69,7 +71,7 @@ $PTK verify <claim-id>    # same comparison, on seeds it has never used
 $PTK report               # every claim, with its status
 ```
 
-`verify` exits non-zero if the result does not repeat. Report only claims marked `replicated`. Only a `better` or `worse` claim can be replicated: repeating `no_evidence` shows `no evidence again`, and an `unfair` or `invalid` claim has nothing to repeat. In a git repository `verify` also checks that the code is the code the claim was made on; if you edited anything since, the status reads `replicated on changed code`, which is not a replication unless the edit cannot touch either arm. Paste the `report` table into your answer so the reader sees the evidence.
+`verify` exits non-zero if the result does not repeat. Report only claims marked `replicated`. Only a `better` or `worse` claim can be replicated: repeating `no_evidence` shows `no evidence again`, and an `unfair` or `invalid` claim has nothing to repeat. In a git repository `verify` also checks that the code is the code the claim was made on (tracked files and new Python files, anywhere in the repository; documents such as notes do not count). If code was edited since, the status reads `replicated on changed code`, which is not a replication unless the edit cannot touch either arm. A failed verification is not erased by running `verify` again until it passes: the status then reads `failed to replicate in 1 of 2 verifications`. Paste the `report` table into your answer so the reader sees the evidence.
 
 ## Rules
 

@@ -1,2 +1,4 @@
-torch
-numpy
+# The versions of the judge's base image (shared/requirements), so a run here and a run in
+# the lab's container use the same packages.
+torch==2.16.0
+numpy==2.5.5

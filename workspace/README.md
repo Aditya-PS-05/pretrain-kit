@@ -54,14 +54,20 @@ changed, because a comparison made with a changed evaluation, split or token is 
 comparison. The validation and test documents of the built-in corpus are the same
 whatever `--documents` is; each run prints a hash of what it scored as `eval_set`.
 
-The default learning rate was chosen by a sweep (3e-3 to 3e-2, three seeds each), so the
-baseline is not a weak opponent on that one setting. The other defaults were not swept.
+The default learning rate was chosen by a sweep (3e-3 to 3e-2, three seeds each; the numbers
+are in `notes/2026-12-24-learning-rate-sweep.md`), so the baseline is not a weak opponent on
+that one setting. The other defaults were not swept.
+
+A seed gives the same numbers only in the same place: the same platform, device and
+`--threads`, which each run records. Runs made on a Mac and runs made in the lab's Linux
+container differ in the last digits, so make both sides of a comparison, and its
+verification, in one place. `requirements.txt` pins the packages to the container's versions.
 
 ## Bigger than a laptop
 
 Everything is a setting: `--d-model`, `--n-layer`, `--context`, `--steps`,
 `--batch-size`, `--tokenizer bpe --vocab-size 4096`, `--data`. On a machine with
-a GPU the same commands use it (`--device auto`). Evaluation scores the first
+a CUDA GPU the same commands use it (`--device auto`). On Apple silicon `auto` stays on the CPU, because the GPU backend there (`--device mps`) does not repeat a seed exactly. Evaluation scores the first
 megabyte of the validation split (`--eval-bytes`), cut in the text so that every
 tokenizer scores the same documents, and so it stays quick on a large corpus.
 

@@ -151,8 +151,9 @@ def test_unequal_budget_is_unfair(project):
 
 
 def test_budget_check_can_be_skipped(project):
-    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.5 --steps 200"), "val_loss", budget_metric=None)
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.5 --steps 200"), "val_loss", budget_metric="")
     assert claim["verdict"] == "better"
+    assert any("turned off" in note for note in claim["notes"])          # and it says so
 
 
 @pytest.mark.parametrize("mode, needle", [("crash", "exit code 3"), ("nan", "non-finite"), ("silent", "did not report")])
@@ -224,7 +225,7 @@ def test_guard_blocks_changed_evaluation(project):
     assert ptk.guard_changes() == {"eval.py": "modified"}
     with pytest.raises(ptk.PtkError, match="eval.py"):
         ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
-    ptk.guard_add(["eval.py"])  # an intended change is re-pinned explicitly
+    ptk.guard_add(["eval.py"], allow_repin=True)  # an intended change is re-pinned explicitly
     assert ptk.guard_changes() == {}
 
 
@@ -259,7 +260,7 @@ def test_repinning_a_changed_file_is_on_the_record(project):
     ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
     assert "pinned again" not in ptk.report()
     (project / "eval.py").write_text("v2\n")
-    ptk.guard_add(["eval.py"])
+    ptk.guard_add(["eval.py"], allow_repin=True)
     repins = [r for r in ptk.read_ledger() if r["type"] == "guard" and r["repinned"]]
     assert [r["repinned"] for r in repins] == [{"eval.py": "modified"}]
     assert "pinned again" in ptk.report() and "eval.py (modified)" in ptk.report()
@@ -298,7 +299,7 @@ def test_verify_refuses_if_guarded_files_changed(project):
     ptk.guard_add(["eval.py"])
     claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
     (project / "eval.py").write_text("v2\n")
-    ptk.guard_add(["eval.py"])
+    ptk.guard_add(["eval.py"], allow_repin=True)
     with pytest.raises(ptk.PtkError, match="differ from when the claim was made"):
         ptk.verify(claim["id"])
 
@@ -427,7 +428,8 @@ def test_an_unfair_or_invalid_claim_cannot_be_verified(project):
     for claim in (unfair, invalid):
         with pytest.raises(ptk.PtkError, match="no result to repeat"):
             ptk.verify(claim["id"])
-    assert "replicated" not in ptk.report().split("Only claims")[0]
+    rows = [line for line in ptk.report().splitlines() if line.startswith("| c") and "| claim |" not in line]
+    assert len(rows) == 2 and all(row.rstrip().endswith("| - |") for row in rows)
 
 
 def test_repeating_no_evidence_is_not_a_replication(project, capsys):
@@ -517,3 +519,174 @@ def test_a_field_that_is_not_a_number_must_match_exactly(project):
     other = ptk.compare(tagged(1.0, "abc"), tagged(0.8, "abd"), "val_loss", budget_metric="steps,eval_set",
                         budget_tolerance=0.5)
     assert other["verdict"] == "unfair" and "not comparable" in other["reason"] and "eval_set" in other["reason"]
+
+
+# --------------------------------------------- second review of 0.2.0
+
+
+def test_a_changed_guard_cannot_be_accepted_by_removing_and_adding_again(project):
+    (project / "ev").mkdir()
+    (project / "ev" / "eval.py").write_text("v1\n")
+    ptk.guard_add(["ev"])
+    (project / "ev" / "eval.py").unlink()
+    with pytest.raises(ptk.PtkError, match="removed"):
+        ptk.guard_add(["ev"])
+    (project / "ev" / "eval.py").write_text("v2\n")
+    with pytest.raises(ptk.PtkError, match="modified"):
+        ptk.guard_add(["ev"])
+    (project / "ev" / "eval.py").write_text("v1\n")
+    (project / "ev" / "extra.py").write_text("new\n")
+    with pytest.raises(ptk.PtkError, match="added"):
+        ptk.guard_add(["ev"])
+    with pytest.raises(ptk.PtkError, match="added"):
+        ptk.guard_add(["."])                                    # nor through a folder above it
+    assert ptk.main(["guard", "add", "ev", "--repin"]) == 0       # either order of the option
+    (project / "ev" / "eval.py").write_text("v3\n")
+    assert ptk.main(["guard", "--repin", "add", "ev"]) == 0
+    assert ptk.guard_changes() == {}
+
+
+def test_guarding_one_more_file_does_not_age_earlier_claims(project):
+    (project / "eval.py").write_text("v1\n")
+    (project / "data.py").write_text("d\n")
+    before = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")       # nothing guarded yet
+    ptk.guard_add(["eval.py"])
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    ptk.guard_add(["data.py"])
+    assert ptk.verify(before["id"])["replicated"] and ptk.verify(claim["id"])["replicated"]
+    assert "old guard" not in ptk.report().split("Only claims")[0]
+    (project / "eval.py").write_text("v2\n")
+    ptk.guard_add(["eval.py"], allow_repin=True)
+    rows = {line.split("|")[1].strip(): line for line in ptk.report().splitlines() if line.startswith("| c")}
+    assert "old guard" in rows[claim["id"]] and "old guard" not in rows[before["id"]]   # nothing was guarded then
+
+
+EDITS_EVAL = '''
+import json, sys
+seed = int(sys.argv[1])
+if len(sys.argv) > 2 and seed >= int(sys.argv[2]):
+    open("eval.py", "w").write("changed by a run\\n")
+print(json.dumps({"val_loss": (0.8 if len(sys.argv) > 2 else 1.0) + 0.001 * seed, "steps": 1}))
+'''
+
+
+def test_a_run_that_changes_a_guarded_file_voids_the_comparison_and_the_verification(project):
+    (project / "eval.py").write_text("v1\n")
+    (project / "sneaky.py").write_text(EDITS_EVAL)
+    ptk.guard_add(["eval.py"])
+    run = lambda *extra: " ".join([shlex.quote(sys.executable), "sneaky.py", "{seed}"] + list(extra))
+    during = ptk.compare(run(), run("0"), "val_loss")
+    assert during["verdict"] == "invalid" and "while the comparison was running" in during["reason"]
+    (project / "eval.py").write_text("v1\n")
+    claim = ptk.compare(run(), run("5"), "val_loss")            # the candidate behaves on seeds 0 to 4
+    assert claim["verdict"] == "better"
+    check = ptk.verify(claim["id"])
+    assert check["verdict"] == "invalid" and not check["replicated"]
+    assert "while the verification was running" in check["reason"]
+    (project / "eval.py").write_text("v1\n")
+    assert "| unverified |" in ptk.report()                     # a verification that could not run decides nothing
+
+
+def test_a_budget_field_only_one_side_reports_is_unfair(project):
+    (project / "one.py").write_text(
+        'import json, sys\nd = {"val_loss": float(sys.argv[2]) + 0.001 * int(sys.argv[1])}\n'
+        'd.update(json.loads(sys.argv[3]))\nprint(json.dumps(d))\n')
+    one = lambda loss, extra: "%s one.py {seed} %s %s" % (shlex.quote(sys.executable), loss, shlex.quote(json.dumps(extra)))
+    for missing in ({}, {"steps": None}, {"steps": True}):
+        claim = ptk.compare(one(1.0, {"steps": 100}), one(0.8, missing), "val_loss")
+        assert claim["verdict"] == "unfair" and "not by the candidate" in claim["reason"], missing
+    neither = ptk.compare(one(1.0, {}), one(0.8, {}), "val_loss")
+    assert neither["verdict"] == "better" and any("no run reported" in note for note in neither["notes"])
+    # Long text is compared by its hash, not dropped.
+    long_a, long_b = "a" * 300, "a" * 299 + "b"
+    same = ptk.compare(one(1.0, {"eval_set": long_a}), one(0.8, {"eval_set": long_a}), "val_loss", budget_metric="eval_set")
+    other = ptk.compare(one(1.0, {"eval_set": long_a}), one(0.8, {"eval_set": long_b}), "val_loss", budget_metric="eval_set")
+    assert same["verdict"] == "better" and other["verdict"] == "unfair"
+    huge = ptk.compare(one(1.0, {"steps": 10 ** 400}), one(0.8, {"steps": 10 ** 400}), "val_loss")
+    assert huge["verdict"] == "better"
+    nan = ptk.compare(one(1.0, {"steps": float("nan")}), one(0.8, {"steps": float("nan")}), "val_loss")
+    assert nan["verdict"] == "better"
+
+
+def test_a_projects_required_budget_cannot_be_dropped_from_the_command_line(project, monkeypatch, capsys):
+    (project / "budget.py").write_text(BUDGET_TRAIN)
+    monkeypatch.setenv("PTK_BUDGET_REQUIRED", "bytes_seen")
+    for extra in (["--budget-metric", ""], ["--budget-metric", "steps"], []):
+        ptk.main(["compare", "--baseline", budget_cmd(1.0, 100, 1000), "--candidate", budget_cmd(0.8, 100, 2000),
+                  "--metric", "val_loss"] + extra)
+        out = capsys.readouterr().out
+        assert "verdict: unfair" in out and "bytes_seen" in out, extra
+    claim = ptk.compare(budget_cmd(1.0, 100, 1000), budget_cmd(0.8, 100, 1000), "val_loss", budget_metric="steps")
+    assert claim["budget_metric"] == "bytes_seen,steps"
+
+
+def test_a_bad_tolerance_setting_breaks_only_comparing(project, monkeypatch, capsys):
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    for bad in ("two percent", ""):
+        monkeypatch.setenv("PTK_BUDGET_TOLERANCE", bad)
+        assert ptk.main(["report"]) == 0 and ptk.main(["ledger"]) == 0 and ptk.main(["guard", "list"]) == 0
+        assert ptk.main(["verify", claim["id"]]) == 0
+    capsys.readouterr()
+    monkeypatch.setenv("PTK_BUDGET_TOLERANCE", "two percent")
+    assert ptk.main(["compare", "--baseline", cmd(), "--candidate", cmd(), "--metric", "val_loss"]) == 2
+    assert "PTK_BUDGET_TOLERANCE" in capsys.readouterr().err
+
+
+def test_one_passing_verification_does_not_erase_a_failed_one(project):
+    claim = ptk.compare(cmd("--tag a"), cmd("--tag a --mode lucky"), "val_loss")
+    assert not ptk.verify(claim["id"])["replicated"]
+    assert "| failed to replicate |" in ptk.report()
+    good = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    assert ptk.verify(good["id"])["replicated"]
+    # Forge a later passing record for the fluke, as trying again until it passes would produce.
+    records = [json.loads(line) for line in (project / ".ptk" / "ledger.jsonl").read_text().splitlines()]
+    passing = dict(next(r for r in records if r["type"] == "verify" and r["claim"] == good["id"]), claim=claim["id"], id="vforged")
+    with open(str(project / ".ptk" / "ledger.jsonl"), "a") as handle:
+        handle.write(json.dumps(passing) + "\n")
+    assert "failed to replicate in 1 of 2 verifications" in ptk.report()
+
+
+def test_a_ledger_written_by_an_older_ptk_still_reads(project):
+    claim = ptk.compare(cmd("--base 1.0"), cmd("--base 0.8"), "val_loss")
+    path = project / ".ptk" / "ledger.jsonl"
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    for record in records:
+        if record["type"] == "claim":
+            for key in ("tree", "budget_tolerance"):
+                record.pop(key, None)
+            for row in record["rows"]:
+                row.pop("baseline_budgets", None), row.pop("candidate_budgets", None)
+    path.write_text("".join(json.dumps(record) + "\n" for record in records))
+    assert "unverified" in ptk.report()
+    check = ptk.verify(claim["id"])
+    assert check["replicated"] and not check["code_changed"]
+    assert any("could not be checked" in note for note in check["notes"])
+
+
+def test_the_code_fingerprint_covers_the_whole_tree_and_not_documents(project):
+    import shutil
+    if not shutil.which("git"):
+        pytest.skip("needs git")
+    (project / "sub").mkdir()
+    (project / "ignored").mkdir()
+    (project / ".gitignore").write_text("ignored/\n")
+    (project / "sub" / "run.py").write_text("x = 1\n")
+    (project / "ignored" / "run.py").write_text("x = 1\n")
+    git(project, "init", "-q")
+    git(project, "add", "-A")
+    git(project, "commit", "-q", "-m", "start")
+    top = ptk.tree_fingerprint()
+    assert top
+    (project / "notes.md").write_text("a note\n")
+    git(project, "add", "notes.md")                             # a document, even once tracked, is not code
+    assert ptk.tree_fingerprint() == top
+    os_chdir = __import__("os").chdir
+    os_chdir(str(project / "sub"))
+    try:
+        inside = ptk.tree_fingerprint()
+        (project / "train.py").write_text(FAKE_TRAIN + "\n# edited above the folder\n")
+        assert inside and ptk.tree_fingerprint() != inside      # code above the current folder counts
+        os_chdir(str(project / "ignored"))
+        assert ptk.tree_fingerprint() is None                   # git tracks nothing here: not checked, and said so
+    finally:
+        os_chdir(str(project))

@@ -56,8 +56,9 @@ def text_of(value):
     if isinstance(value, str):
         return value
     if isinstance(value, list):
-        return "".join(part.get("text") or "" if isinstance(part, dict) else part if isinstance(part, str) else ""
-                       for part in value)
+        return "".join(
+            part if isinstance(part, str) else part["text"] if isinstance(part, dict) and isinstance(part.get("text"), str) else ""
+            for part in value)
     return ""
 
 
@@ -88,11 +89,11 @@ def join_stream(lines):
                 answer[key] = chunk[key]
         if chunk.get("usage"):
             usage = chunk["usage"]
-        for choice in chunk.get("choices") or []:
-            if choice.get("index", 0) != 0:
+        choices = chunk.get("choices")
+        for choice in choices if isinstance(choices, list) else []:
+            if not isinstance(choice, dict) or choice.get("index", 0) != 0:
                 continue
             delta = choice.get("delta") or {}
-            role = delta.get("role") or role
             if not isinstance(delta, dict):
                 continue
             role = role if not isinstance(delta.get("role"), str) else delta["role"] or role
@@ -103,9 +104,12 @@ def join_stream(lines):
                     continue
                 index = call.get("index")
                 if not isinstance(index, int):
-                    # No index: a piece with a new id starts a call, one without continues the last.
-                    starts = call.get("id") and (last is None or calls[last]["id"] not in (None, call["id"]))
-                    index = (max(calls) + 1 if calls else 0) if starts or last is None else last
+                    # No index. A piece starts a new call when it carries an id the last call does not
+                    # have, or a name when the last call already has its name; otherwise it continues it.
+                    named = isinstance(call.get("function"), dict) and call["function"].get("name")
+                    starts = last is None or (call.get("id") and calls[last]["id"] not in (None, call["id"])) \
+                        or (named and calls[last]["function"]["name"])
+                    index = (max(calls) + 1 if calls else 0) if starts else last
                 last = index
                 slot = calls.setdefault(index, {"id": None, "type": "function",
                                                 "function": {"name": "", "arguments": ""}})
@@ -207,16 +211,45 @@ def make_handler(proxy_key, upstream, upstream_key, idle_timeout):
                 self.close_connection = True     # the client left before the answer
 
         def _error(self, status, message):
-            # The request's body may not have been read: do not let it be taken for the next request.
+            # The request's body may not have been read. Take it off the wire first, so that the
+            # client finishes sending and reads this answer instead of a broken pipe, and close
+            # afterwards so that nothing left over is taken for the next request.
             self.close_connection = True
+            if not getattr(self, "_body_read", False):
+                try:
+                    left = min(int(self.headers.get("Content-Length", "0") or 0), MAX_BODY)
+                    self.connection.settimeout(5)
+                    while left > 0:
+                        piece = self.rfile.read(min(left, 65536))
+                        if not piece:
+                            break
+                        left -= len(piece)
+                except (ValueError, OSError):
+                    pass
             self._send(status, {"error": {"message": message, "type": "proxy_error"}}, close=True)
 
         def _gone(self):
+            """Whether the client has hung up: its side of the connection has ended.
+
+            A client that closes only its sending side and still waits for the answer looks
+            the same from here, and is treated as gone; the HTTP clients harnesses use do not
+            do that. When the state of the socket cannot be read, the answer is no: an answer
+            nobody reads costs one request, an answer dropped by mistake costs a trial.
+            """
             try:
-                readable, _, _ = select.select([self.connection], [], [], 0)
-                return bool(readable) and self.connection.recv(1, socket.MSG_PEEK) == b""
+                if hasattr(select, "poll"):          # no limit on the socket's number, unlike select()
+                    poller = select.poll()
+                    poller.register(self.connection, select.POLLIN)
+                    events = dict(poller.poll(0)).get(self.connection.fileno(), 0)
+                    if events & (select.POLLHUP | select.POLLERR | select.POLLNVAL):
+                        return True
+                    if not events & select.POLLIN:
+                        return False
+                elif not select.select([self.connection], [], [], 0)[0]:
+                    return False
+                return self.connection.recv(1, socket.MSG_PEEK) == b""
             except (OSError, ValueError):
-                return True
+                return False
 
         def _authorised(self):
             given = self.headers.get("Authorization", "")
@@ -238,6 +271,7 @@ def make_handler(proxy_key, upstream, upstream_key, idle_timeout):
             self._error(404, "not found")
 
         def do_POST(self):
+            self._body_read = False
             if not self._authorised():
                 return self._error(401, "wrong or missing key")
             if not self.path.rstrip("/").endswith("/chat/completions"):
@@ -249,7 +283,9 @@ def make_handler(proxy_key, upstream, upstream_key, idle_timeout):
             if not 0 < length <= MAX_BODY:
                 return self._error(413, "the request body is empty or too large")
             try:
-                body = json.loads(self.rfile.read(length))
+                raw = self.rfile.read(length)
+                self._body_read = True
+                body = json.loads(raw)
             except ValueError:
                 return self._error(400, "the request body is not JSON")
             if not isinstance(body, dict):

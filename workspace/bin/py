@@ -3,10 +3,11 @@
 #   bin/py -m lab.train --seed 0
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Training needs no credentials: keep the model provider's key (and any other *API_KEY,
-# *_TOKEN, *_SECRET) out of every run and its logs. LAB_KEEP_ENV=1 leaves them in.
+# Training needs no credentials: keep the model provider's key, and every other variable
+# whose name ends in KEY, TOKEN, SECRET, PASSWORD, PAT or CREDENTIALS, out of every run
+# and its logs. LAB_KEEP_ENV=1 leaves them in, for a data loader of your own that needs one.
 if [ "${LAB_KEEP_ENV:-0}" != "1" ]; then
-  for NAME in $(env | sed -En 's/^([A-Za-z_][A-Za-z0-9_]*(API_KEY|_TOKEN|_SECRET))=.*/\1/p'); do
+  for NAME in $(env | sed -En 's/^(([A-Za-z0-9_]*_)?(API_?KEY|KEY|TOKEN|SECRET|PASSWORD|PASSWD|PAT|CREDENTIALS)(_[A-Za-z0-9]*ID)?)=.*/\1/p'); do
     unset "$NAME"
   done
 fi
